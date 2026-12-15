@@ -261,8 +261,10 @@ def _snap_start(text: str, a: int, c: _Counts, floor: int = 0) -> int:
             return h
     if a == 0 or text[a - 1] == "\n":
         return a
-    # Forward, not back: a few entries left in cost less than body text taken out.
-    nl = text.find("\n", a, a + STEP)
+    # Forward, not back: a few entries left in cost less than body text taken out. The
+    # search reaches past a long paragraph that cites in its last lines; only text that
+    # runs on without a line break for longer is taken from where it gets dense.
+    nl = text.find("\n", a, a + WINDOW // 2)
     return nl + 1 if nl != -1 else a
 
 
@@ -280,7 +282,7 @@ _LONG_LINE = 400
 _RUN_GAP = 300  # most chars between two signs inside run-together entries
 _LINE_BREAK = re.compile(r"[\n\f]")
 _ENTRY_START = re.compile(
-    r"[ \t]*(?:[-*+•][ \t]+)?[ \t*_]*(?:\[?\d{1,3}[\].)]|\d{1,3}\s+[A-Z][\w'’-]+\s[A-Z]{1,3}\b|[A-Z][\w'’-]+,\s"
+    r"[ \t]*(?:[-*+•][ \t]+)?[ \t*_]*(?:\[?\d{1,3}[\].)]|\d{1,3}\s+[A-Z][\w'’-]+\s[A-Z]{1,3}\b|[A-Z][\w'’\u2010\u2011-]+,\s"
     r"|[A-Z][\w'’.-]+(?: [A-Z][\w'’.-]+){1,3},|[—–-]{2,}|_{3,}|—)"
 )
 _SENTENCE_LINE = re.compile(r"[ \t]*[A-Z][^\n]*[.!?][\"”’)]?[ \t]*\r?\n?$")
@@ -363,8 +365,12 @@ def _snap_end(text: str, a: int, b: int) -> int:
                     break
                 last = at
             if last != -1:
-                stop = text.find(". ", last - 1, min(n, max(b, last) + STEP))
-                end = stop + 2 if stop != -1 else min(b, le)
+                # The sentence ends with its line at the latest: a full stop further on
+                # belongs to the next paragraph.
+                limit = min(n, max(b, last) + STEP)
+                eol = _LINE_BREAK.search(text, last - 1, limit)
+                stop = text.find(". ", last - 1, eol.start() if eol else limit)
+                end = stop + 2 if stop != -1 else eol.end() if eol else min(b, le)
             break
         if _entry_line(text, ls, le, a) and (_entry_starts(text, ls, a) or not _after_prose(text, lo, ls)):
             end = le
@@ -606,6 +612,48 @@ def _heading_spans(text: str, md: _Markdown) -> list[tuple[int, int]]:
     return spans
 
 
+# A sentence opener that looks like "Surname, " at the start of a line.
+_PROSE_OPENER = re.compile(
+    r"[ \t]*(?:[-*+•][ \t]+)?(?:however|moreover|furthermore|nevertheless|nonetheless|thus|hence|therefore"
+    r"|indeed|instead|rather|similarly|likewise|finally|first|second|third|here|still|yet|also|again|now|then"
+    r"|so|but|and|or|for|in|on|at|as|if|when|while|since|although|though|because|after|before|today"
+    r"|according|consider|note|recall|clearly|obviously|importantly|interestingly|unfortunately)\b",
+    re.I,
+)
+# An entry labelled in brackets: "[Agrawal et al., 1993] R Agrawal, ...".
+_LABEL_START = re.compile(r"[ \t]*(?:[-*+•][ \t]+)?\[[^\]\n]{1,60}\][ \t]")
+
+
+def _resumes_list(text: str, ls: int, le: int, a: int) -> bool:
+    """Whether the line ``text[ls:le]`` after a heading goes on with the list: it starts as
+    an entry does and reads as one, or it reads as one and has none of the words of running
+    text (the rest of an entry whose first line became the heading). A sentence that cites
+    ("However, Abbott (1987, pp. 3–12) has shown that ...") does not."""
+    if _PROSE_OPENER.match(text, ls, le):
+        return False
+    if _entry_starts(text, ls, a):
+        return True
+    return _entry_line(text, ls, le, a) and (
+        bool(_LABEL_START.match(text, ls, le)) or (le - ls >= 40 and not _PROSE_WORD.search(text, ls, le))
+    )
+
+
+def _start_at_heading(text: str, x: int, y: int, md: _Markdown) -> int:
+    """The start of the list in ``[x, y)``: an ATX heading within the first block, when no
+    line before it reads as an entry (the stretch began a line or two early), else ``x``."""
+    i = bisect.bisect_right(md.heading_starts, x)
+    if i == len(md.heading_starts) or md.heading_starts[i] >= min(y, x + STEP):
+        return x
+    h = md.heading_starts[i]
+    k = bisect.bisect_left(md.starts, x)
+    while md.starts[k] < h:
+        ls, le = md.starts[k], md.starts[k + 1]
+        if le - ls <= _LONG_LINE and _entry_line(text, ls, le, x):
+            return x
+        k += 1
+    return h
+
+
 def _cut_at_headings(text: str, x: int, y: int, md: _Markdown) -> int:
     """Where the list that starts at ``x`` ends in ``[x, y)``: at ``y``, or at the first ATX
     heading after which the list does not go on.
@@ -613,7 +661,7 @@ def _cut_at_headings(text: str, x: int, y: int, md: _Markdown) -> int:
     Converters turn running heads, page numbers and whole entries into headings, so a
     heading inside a dense stretch does not end the list by itself. It does when it lies
     above the list's own heading, or when none of the first three lines of text after it
-    reads as an entry. Headings that follow one another directly are decided together.
+    starts an entry. Headings that follow one another directly are decided together.
     """
     own_level = md.list_heading_at.get(x)
     pending = None  # the first of a run of headings with no text between them
@@ -633,7 +681,7 @@ def _cut_at_headings(text: str, x: int, y: int, md: _Markdown) -> int:
             ls, le = md.starts[k], min(md.starts[k + 1], len(text))
             if text[ls:le].strip():
                 seen += 1
-                if le - ls <= _LONG_LINE and _entry_line(text, ls, le, x):
+                if _resumes_list(text, ls, le, x):
                     resumes = True
                     break
             k += 1
@@ -685,7 +733,8 @@ def _density_spans(text: str, md: _Markdown | None = None) -> list[tuple[int, in
             # A stop where the stretch starts leaves nothing of it.
             i = bisect.bisect_left(stops, x)
             y_cut = min(y, b, stops[i] if i < len(stops) else y)
-            y_cut = md.first_fenced(x, _cut_at_headings(text, x, y_cut, md))
+            start = _start_at_heading(text, x, y_cut, md)
+            y_cut = md.first_fenced(start, _cut_at_headings(text, start, y_cut, md))
             # The size test is on the stretch before its end is refined, so a list just
             # over MIN_SPAN is not lost to an end moved back by a line or two. Trimmed by more
             # than a block, it must show entries as densely as a list: else the trimmed
@@ -715,7 +764,7 @@ def _density_spans(text: str, md: _Markdown | None = None) -> list[tuple[int, in
                 if spans and spans[-1][1] == x:
                     spans[-1] = (spans[-1][0], y_cut)
                 else:
-                    spans.append((x, y_cut))
+                    spans.append((start, y_cut))
     return spans
 
 

@@ -184,6 +184,25 @@ class TestStrayHeadings:
         assert MARK not in k and "## Data" not in k
         assert k.endswith("## Appendix\n\nMore text.\n")
 
+    def test_an_entry_that_became_a_heading_with_its_rest_on_the_next_lines(self):
+        broken = (
+            "## . C. 2008. Quorum responses and consen\n\ndecision-making. Philosophical Transactions of the Society:\n\n"
+            "Series B, in press. Surowiecki, J. 2004. The wisdom of crowds. London: Little, Brown.\n\n"
+            "and Company, 2nd edn 2005, with a new afterword.\n\n"
+        )
+        text = body(3000) + "\n\n" + entries(20) + "\n\n" + broken + entries(20, 20) + "\n\n## Appendix\n\nMore text.\n"
+        k = kept(text)
+        assert "wisdom of crowds" not in k and "part 39" not in k
+        assert k.endswith("## Appendix\n\nMore text.\n")
+
+    def test_an_entry_with_a_typographic_hyphen_in_the_name(self):
+        text = (
+            body(3000) + "\n\n" + entries(20) + "\n\n## Morality and moral thinking\n\n"
+            "Shafer\u2010Landau, R. 2015. The Fundamentals of Ethics, 3rd ed. Oxford: Oxford University Press.\n\n"
+            "## Paternalism\n\n" + entries(20, 20) + "\n"
+        )
+        assert "part 39" not in kept(text)
+
     def test_two_stray_headings_in_a_row(self):
         text = (
             body(3000) + "\n\n## References\n\n" + entries(15) + "\n\n## 16 A. Author\n\n## Minds and Machines\n\n"
@@ -265,6 +284,16 @@ class TestHeadingsAfterAList:
         text = body(3000) + "\n\n## References\n\n" + entries(30) + "\n\n" + section + "## Next\n\n" + body(1500, 3) + "\n"
         assert "reported the same" not in kept(text)
 
+    @pytest.mark.parametrize("opening", ["Little is known of", "However, little is known of", "Abbott's account of"])
+    def test_citing_body_text_after_an_unknown_heading_is_kept(self, opening):
+        para = (
+            opening + " the committee (fl. 1350–73), which met in Oxford. Its members wrote a commentary, parts "
+            "of which have been edited by Z. Kaluza (1987, pp. 3–12).\n\n"
+        )
+        section = "## The Committee in Practice\n\n" + para * 3 + citing_prose(30) + "\n\n" + body(1500, 3) + "\n"
+        text = body(3000) + "\n\n" + entries(30) + "\n\n" + section
+        assert kept(text).endswith(section)
+
     def test_a_stop_heading_where_the_dense_stretch_starts(self):
         text = "Appendix B\n\n" + entries(30, sep="\n") + "\n\n" + body(3000) + "\n"
         assert find_reference_spans(text) == []
@@ -288,6 +317,34 @@ class TestDensityInMarkdown:
         text = entries(25, sep="\n") + "\n\n" + tail + "\n"
         assert kept(text).endswith(tail + "\n")
         assert removed(text).count(MARK) >= 24
+
+    @pytest.mark.parametrize("pad", range(0, 250, 25))
+    def test_a_line_before_the_heading_of_an_unrecognised_list_is_kept(self, pad):
+        lead = body(3000) + "x" * pad + "\n\nContinue or conclude the dialogue.\n\n"
+        text = lead + "## SELECTED READINGS\n\n" + entries(30) + "\n"
+        assert kept(text).startswith(lead)
+        assert removed(text).count(MARK) >= 27
+
+    @pytest.mark.parametrize("pad", range(0, 250, 25))
+    def test_a_long_paragraph_before_an_unheaded_list_is_kept_whole(self, pad):
+        # One line of some 500 characters that cites only towards its end.
+        last = "x" * pad + " " + body(270, 2).replace("\n\n", " ") + " " + citing_prose(2, sep=" ")
+        lead = body(3000) + "\n\n" + last + "\n"
+        text = lead + "\n" + entries(30) + "\n"
+        assert kept(text).startswith(lead)
+
+    @pytest.mark.parametrize("pad", range(0, 250, 25))
+    def test_a_paragraph_after_run_together_entries_is_kept(self, pad):
+        # The last entry ends with its line; the next full stop belongs to the body text.
+        rows = "\n\n".join(entries(4, 4 * i, sep=" ") for i in range(8))
+        after = (
+            "The story of the committee from 1582 to 1773 spans the last decades of one dynasty (1368–1644) and "
+            "most of the next (1644–1911) from its advent to its height. For almost two centuries its members "
+            "put the procedure in the service of the court.\n\n" + body(1500, 3) + "\n"
+        )
+        text = body(3000) + "x" * pad + "\n\n" + rows + "\n\n" + after
+        assert kept(text).endswith(after)
+        assert removed(text).count(MARK) >= 28
 
     def test_a_short_unheaded_list_is_kept(self):
         assert find_reference_spans(body(3000) + "\n\n" + entries(12) + "\n\n" + body(3000, 2)) == []
