@@ -92,7 +92,7 @@ _LIST_NAMES = (
 # ("... A Selected Bibliography").
 _SHORT_LIST_NAME = (
     r"(?!cross\b)(?!notes[ \t]+and[ \t]+references\b)"
-    r"(?!(?:[\w'’&]+[ \t]+){0,2}(?:how|to|using|use|cite|citing|about|on|with|without|for|your)\b)"
+    r"(?!(?:[\w'’&]+[ \t]+){0,2}(?:how|to|using|use|cite|citing|about|on|with|without|for|your|cross)\b)"
     r"(?:[^\W\d_][\w'’&]*[ \t]+){1,3}(?:references|bibliography)"
 )
 _MIXED_NAMES = r"notes[ \t]+and[ \t]+references|references[ \t]+and[ \t]+notes"
@@ -100,6 +100,7 @@ _NOTES_NAMES = r"notes|endnotes|anmerkungen"
 _ATX_LIST = _ATX + _OPEN + _NUMBER + r"(?:" + _LIST_NAMES + r"|" + _SHORT_LIST_NAME + r")" + _CLOSE
 _ATX_MIXED = _ATX + _OPEN + _NUMBER + r"(?:" + _MIXED_NAMES + r")" + _CLOSE
 _ATX_LIST_HEADING = re.compile(_ATX_LIST + r"\r?$", re.I)
+_ATX_EXACT_LIST_HEADING = re.compile(_ATX + _OPEN + _NUMBER + r"(?:" + _LIST_NAMES + r")" + _CLOSE + r"\r?$", re.I)
 _ATX_MIXED_HEADING = re.compile(_ATX_MIXED + r"\r?$", re.I)
 _ATX_NOTES_HEADING = re.compile(_ATX + _OPEN + _NUMBER + r"(?:notes|endnotes|anmerkungen)" + _CLOSE + r"\r?$", re.I)
 _LIST_HEADING = re.compile(
@@ -122,14 +123,14 @@ _MIXED_HEADING = re.compile(
 # by its density ends there.
 _STOP_HEADING = re.compile(
     _LINE_START + r"(?:[ \t]*#{1,6}[ \t])?" + _OPEN + _NUMBER + r"(?:(?:"
-    r"abstract|introduction|background|related work|literature review|theoretical framework"
+    r"abstract|introduction|background|related[ \t]+work|literature[ \t]+review|theoretical[ \t]+framework"
     r"|(?:the[ \t]+)?present study|materials?[ \t]+and[ \t]+methods?|methodology|methods?|participants?"
     r"|measures?|procedure|data[ \t]+analys[ei]s|statistical[ \t]+analys[ei]s|results?[ \t]+and[ \t]+discussion"
     r"|results?|findings?|general[ \t]+discussion|discussion|limitations?|implications?|conclusions?"
-    r"|acknowledge?ments?|funding|conflicts? of interest"
-    r"|(?:appendix|supplementary)(?![^\n\f]*\b(?:references|bibliography)\b)[\w \t.:,;&()'’—–-]{0,80}|appendices"
-    r"|notes|endnotes|author biograph(?:y|ies)|about the authors?|index|glossary|abbreviations"
-    r"|data availability(?: statement)?|author contributions"
+    r"|acknowledge?ments?|funding|conflicts?[ \t]+of[ \t]+interest"
+    r"|(?:appendix|supplementary)\b(?![^\n\f]*\b(?:references|bibliography)[^\w\n\f]*\r?(?:$|(?=\f)))[\w \t.:,;&()'’—–-]{0,80}|appendices"
+    r"|notes|endnotes|author[ \t]+biograph(?:y|ies)|about[ \t]+the[ \t]+authors?|index|glossary|abbreviations"
+    r"|data[ \t]+availability(?:[ \t]+statement)?|author[ \t]+contributions"
     r")" + _CLOSE + r"|"
     # A chapter or part, with or without a title; a title does not end as a sentence does.
     r"(?:chapter|part)[ \t]+(?:\d{1,3}|[ivxlc]{1,7}|one|two|three|four|five|six|seven|eight|nine|ten"
@@ -273,19 +274,19 @@ def _snap_start(text: str, a: int, c: _Counts, floor: int = 0) -> int:
         h = headings[-1]
         if h >= a or all(c.any_signal(k) for k in range(h // STEP + 1, a // STEP)):
             return h
-    if a == 0 or text[a - 1] == "\n":
+    if a == 0 or text[a - 1] in "\n\f":
         return a
     # Forward, not back: a few entries left in cost less than body text taken out. The
     # search reaches past a long paragraph that cites in its last lines; only text that
     # runs on without a line break for longer is taken from where it gets dense.
-    nl = text.find("\n", a, a + WINDOW // 2)
-    return nl + 1 if nl != -1 else a
+    nl = _LINE_BREAK.search(text, a, a + WINDOW // 2)
+    return nl.end() if nl else a
 
 
 # A line that looks like the heading of what follows a list: short, after a blank line or a
 # page break, with no closing full stop or comma ("Appendix", "## Chapter 2").
 _HEADING_LIKE = re.compile(
-    r"(?:(?<=\n\n)|(?<=\f)|(?<=\n\r\n))[ \t#*_]*[A-Z0-9](?:[^\n]{0,77}[^\s.,;:*_])?[ \t*_]*\r?$", re.M
+    r"(?:(?<=\n\n)|(?<=\f)|(?<=\n\r\n))[ \t#*_]*[A-Z0-9](?:[^\n\f]{0,77}[^\s.,;:*_])?[ \t*_]*\r?$", re.M
 )
 # Where a paragraph starts: after a blank line or a page break.
 _PARAGRAPH_BREAK = re.compile(r"\n[ \t\r]*\n|\f")
@@ -392,7 +393,6 @@ def _snap_end(text: str, a: int, b: int) -> int:
         le = ls
     if end is None:
         return min(b, n)
-    # A heading in the last block or past it starts what follows the list.
     # A heading in the last block or past it starts what follows the list, unless the line
     # after it reads as an entry (then it was the wrapped first line of one).
     for m in _line_matches(_HEADING_LIKE, text, max(a, b - STEP), end):
@@ -463,11 +463,12 @@ def _chain_marks(marks: list[re.Match[str]]) -> list[re.Match[str]]:
     return max(good, key=len, default=[])
 
 
-_BULLET_BEFORE = re.compile(r"(?:^|[\n\f])[ \t]*[-*+•][ \t]+$")
+_BULLET_BEFORE = re.compile(r"(?:^|[\n\f])[ \t]*(?:[-*+•][ \t]+)?$")
 
 
 def _at_line_start(segment: str, pos: int) -> bool:
-    """Whether ``pos`` starts a line of ``segment``, or follows only a list bullet on it."""
+    """Whether ``pos`` starts a line of ``segment``, or follows only indentation and a list
+    bullet on it."""
     return pos == 0 or segment[pos - 1] in "\n\f" or bool(_BULLET_BEFORE.search(segment, max(0, pos - 40), pos))
 
 
@@ -480,9 +481,10 @@ def _numbered_entries(segment: str) -> list[str]:
     """
     marks = list(_ENTRY_MARK.finditer(segment))
     at_line_start = [m for m in marks if _at_line_start(segment, m.start())]
-    best = _chain_marks(at_line_start) or _chain_marks(marks)
+    best = _chain_marks(at_line_start)
     if not best and len(at_line_start) >= 4 and len({m.group(1) or m.group(2) for m in at_line_start}) == 1:
         best = at_line_start
+    best = best or _chain_marks(marks)
     entries = []
     for i, m in enumerate(best):
         end = best[i + 1].start() if i + 1 < len(best) else len(segment)
@@ -520,6 +522,15 @@ def _entry_number_range(segment: str) -> tuple[int, int] | None:
     return first, last
 
 
+# A Markdown footnote definition: "[^1]: ...", "[^smith]: ...".
+_FOOTNOTE_DEFINITION = re.compile(r"^ {0,3}\[\^[^\]\s]{1,40}\]:", re.M)
+# A line that opens with a formula only notes use, after an optional bullet and number.
+_NOTE_LINE = re.compile(
+    r"^[ \t]*(?:[-*+•][ \t]+)?(?:\[?\^?\d{1,3}[\].)]?:?[ \t]+)?[*_]*(?:see\b(?!,)|cf\.|ibid\b|id\.|op\.\s?cit)",
+    re.I | re.M,
+)
+
+
 def _is_notes(text: str, a: int, b: int) -> bool:
     """Whether ``text[a:b]`` is an endnote section rather than a reference list."""
     lo, hi = max(0, a - WINDOW), min(b, a + STEP)
@@ -529,6 +540,8 @@ def _is_notes(text: str, a: int, b: int) -> bool:
         after = notes_heads[-1] + 1
         if not _headings(_LIST_HEADING, text, after, hi) and not _headings(_MIXED_HEADING, text, after, hi):
             return True
+    if len(_FOOTNOTE_DEFINITION.findall(text, a, b)) >= 4:
+        return True
     entries = [e for e in _numbered_entries(text[a:b]) if len(e.strip()) >= 3]
     if len(entries) < 4:
         return False
@@ -605,20 +618,37 @@ class _Markdown:
             if lv and (_ATX_LIST_HEADING.match(self.lines[i]) or _ATX_MIXED_HEADING.match(self.lines[i]))
         }
         self.fenced = [(self.starts[i], self.starts[i + 1]) for i, f in enumerate(_fence_mask(self.lines)) if f]
+        self.notes_heading_at = {
+            self.starts[i] for i, lv in enumerate(self.levels) if lv and _ATX_NOTES_HEADING.match(self.lines[i])
+        }
+        #: The sections that list headings own, set by :func:`find_reference_spans`.
+        self.sections: list[tuple[int, int]] = []
 
-    def under_notes_heading(self, text: str, x: int) -> bool:
-        """Whether ``x`` lies in the section of a notes heading: the last ATX heading
-        before it is one, however far back, and no list heading follows that."""
+    def list_level(self, x: int) -> int | None:
+        """The level of the list heading at ``x``, or of the one whose section holds ``x``."""
+        if x in self.list_heading_at:
+            return self.list_heading_at[x]
+        i = bisect.bisect_right(self.sections, (x, len(self.starts) + self.starts[-1])) - 1
+        if i >= 0 and self.sections[i][0] <= x < self.sections[i][1]:
+            return self.list_heading_at.get(self.sections[i][0])
+        return None
+
+    def under_notes_heading(self, x: int, list_heads: list[int]) -> bool:
+        """Whether ``x`` lies in the section of a notes heading, however far back: the last
+        ATX heading before it, or one that heading stands under, is a notes heading, and
+        none of ``list_heads`` (the list headings, sorted) lies between."""
         i = bisect.bisect_right(self.heading_starts, x) - 1
-        if i < 0:
-            return False
-        h = self.heading_starts[i]
-        line = self.lines[bisect.bisect_right(self.starts, h) - 1]
-        return (
-            bool(_ATX_NOTES_HEADING.match(line))
-            and not _headings(_LIST_HEADING, text, h + 1, x + STEP)
-            and not _headings(_MIXED_HEADING, text, h + 1, x + STEP)
-        )
+        level = 7
+        for i in range(i, max(i - 400, -1), -1):
+            h = self.heading_starts[i]
+            if self.heading_at[h] < level:  # the nearest heading, then each one above it
+                level = self.heading_at[h]
+                if h in self.notes_heading_at:
+                    j = bisect.bisect_right(list_heads, h)
+                    return not (j < len(list_heads) and list_heads[j] < x + STEP)
+                if level == 1:
+                    break
+        return False
 
     def without_fenced(self, text: str) -> str:
         """``text`` with the fenced lines blanked, offsets unchanged: what is in code is
@@ -644,7 +674,8 @@ class _Markdown:
 def _heading_spans(text: str, md: _Markdown) -> list[tuple[int, int]]:
     """The sections under list headings: from the heading to the next heading of the same
     or a higher level. A section headed for both notes and references is left out when its
-    content is notes or running text."""
+    content is notes or running text; one under a longer phrase ("Selected References")
+    when no entry follows the heading. ``text`` has its fenced code blanked."""
     spans = []
     i, n = 0, len(md.lines)
     while i < n:
@@ -653,12 +684,21 @@ def _heading_spans(text: str, md: _Markdown) -> list[tuple[int, int]]:
         if not level or not (mixed or _ATX_LIST_HEADING.match(md.lines[i])):
             i += 1
             continue
+        exact = mixed or bool(_ATX_EXACT_LIST_HEADING.match(md.lines[i]))
         j = i + 1
         while j < n and not 0 < md.levels[j] <= level:
             j += 1
         a, b = md.starts[i], min(md.starts[j], len(text))
-        if mixed and (_is_notes(text, a, b) or _reads_as_prose(text, a, b)):
+        if mixed and (
+            _is_notes(text, a, b)
+            or _reads_as_prose(text, a, b)
+            or (len(_numbered_entries(text[a:b])) < 4 and _NOTE_LINE.search(text, a, b))
+        ):
             i += 1  # kept; a list heading inside it still owns its part
+        elif not exact and not any(
+            _entry_starts(text, md.starts[k], a, b) for k in range(i + 1, min(j, i + 60)) if md.lines[k].strip()
+        ):
+            i += 1  # "Checking References": a phrase that ends in the word, and no entry under it
         else:
             spans.append((a, b))
             i = j
@@ -692,8 +732,10 @@ def _resumes_list(text: str, ls: int, le: int, a: int, hi: int | None = None) ->
 
 
 def _reads_as_sentence(text: str, ls: int, le: int, a: int) -> bool:
-    """Whether the line holds words of running text and no sign of an entry."""
-    return bool(_PROSE_WORD_ANY_CASE.search(text, ls, le)) and not _entry_line(text, ls, le, a)
+    """Whether the line holds words of running text and no sign of an entry, or so many of
+    them that a year or a page cited in it does not make it one."""
+    n = sum(1 for _ in _PROSE_WORD_ANY_CASE.finditer(text, ls, le))
+    return n >= 3 or (n >= 1 and not _entry_line(text, ls, le, a))
 
 
 def _skip_leading_text(text: str, x: int, y: int, md: _Markdown) -> int:
@@ -715,7 +757,7 @@ def _skip_leading_text(text: str, x: int, y: int, md: _Markdown) -> int:
             continue
         if ls in md.heading_at:
             return ls
-        if _entry_line(text, ls, le, x) or _entry_starts(text, ls, x):
+        if _entry_starts(text, ls, x) or not _reads_as_sentence(text, ls, le, x) and _entry_line(text, ls, le, x):
             break
         if skipping and _PROSE_WORD_ANY_CASE.search(text, ls, le):
             start = le
@@ -735,7 +777,7 @@ def _cut_at_headings(text: str, x: int, y: int, md: _Markdown) -> int:
     heading carries a year as entries do). Headings that follow one another directly are
     decided together.
     """
-    own_level = md.list_heading_at.get(x)
+    own_level = md.list_level(x)
     pending = None  # the first of a run of headings with no text between them
     i = bisect.bisect_left(md.heading_starts, x)
     while i < len(md.heading_starts) and md.heading_starts[i] < y:
@@ -796,6 +838,7 @@ def _density_spans(text: str, md: _Markdown | None = None) -> list[tuple[int, in
             and (_after_break(text, pos) or not _entry_starts(text, _line_end(text, pos), max(0, pos - WINDOW)))
         )
     )
+    list_heads = sorted(m.start() for p in (_LIST_HEADING, _MIXED_HEADING) for m in p.finditer(text))
     spans: list[tuple[int, int]] = []
     floor = 0
     notes_end = -1  # end of the last stretch found to be notes
@@ -811,7 +854,9 @@ def _density_spans(text: str, md: _Markdown | None = None) -> list[tuple[int, in
             i = bisect.bisect_left(stops, x)
             y_cut = min(y, b, stops[i] if i < len(stops) else y)
             start = _skip_leading_text(text, x, y_cut, md)
-            y_cut = md.first_fenced(start, _cut_at_headings(text, start, y_cut, md))
+            # Clipped at fenced code first: what follows the code does not show that a
+            # heading before it belongs to the list.
+            y_cut = _cut_at_headings(text, start, md.first_fenced(start, y_cut), md)
             # The size test is on the stretch before its end is refined, so a list just
             # over MIN_SPAN is not lost to an end moved back by a line or two. Trimmed by more
             # than a block, it must show entries as densely as a list: else the trimmed
@@ -827,7 +872,7 @@ def _density_spans(text: str, md: _Markdown | None = None) -> list[tuple[int, in
                 and not _headings(_LIST_HEADING, text, notes_end, x + STEP)
                 and not _headings(_MIXED_HEADING, text, notes_end, x + STEP)
             )
-            notes = carried or _is_notes(text, x, y) or md.under_notes_heading(text, x)
+            notes = carried or _is_notes(text, x, y) or md.under_notes_heading(x, list_heads)
             # A short piece is too little to start a notes run on, but goes on with one.
             if notes and (carried or y - x >= MIN_SPAN):
                 notes_end = y
@@ -852,8 +897,9 @@ def find_reference_spans(text: str) -> list[tuple[int, int]]:
     if not text:
         return []
     md = _Markdown(text)
+    md.sections = _heading_spans(md.without_fenced(text), md)
     spans: list[tuple[int, int]] = []
-    for a, b in sorted(_heading_spans(text, md) + _density_spans(text, md)):
+    for a, b in sorted(md.sections + _density_spans(text, md)):
         if spans and a <= spans[-1][1]:
             spans[-1] = (spans[-1][0], max(b, spans[-1][1]))
         else:

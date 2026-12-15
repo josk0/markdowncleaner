@@ -658,3 +658,78 @@ class TestTextThatMustStay:
         t0 = time.perf_counter()
         find_reference_spans(text)
         assert time.perf_counter() - t0 < 1.0
+
+
+R = "Abbott, J. (1990). A title. University Press.\n" * 80
+C = "Abbott, J. (1990, pp. 12–16) reported the result.\n" * 80
+H = "## References\n\n" + R + "\n"
+P = "A prefatory remark without dates.\n" * 140
+
+
+class TestTextThatMustStayRoundTwo:
+    def test_a_subheading_does_not_end_a_notes_section(self):
+        assert find_reference_spans("## Notes\n\n### Notes to Chapter One\n\n" + P + "\n" + R) == []
+
+    def test_a_bibliography_after_the_notes_section_is_still_removed(self):
+        text = "## Notes\n\n### Chapter One\n\n" + P + "\n## Further Reading\n\n" + P + "\n" + R
+        assert removed(text).count("Abbott") >= 70
+
+    def test_a_single_note_under_a_mixed_heading_is_kept(self):
+        assert find_reference_spans("## Notes and References\n\n1. Ibid.\n\n## Next\n\nKeep this.\n") == []
+
+    @pytest.mark.parametrize("mark", ["[^source-{}]: ", "  1. ", "   {}. "])
+    def test_labelled_footnotes_and_indented_notes_are_notes(self, mark):
+        notes = "".join(mark.format(i) + "See Abbott, J. (1990). A title. University Press.\n" for i in range(1, 81))
+        assert find_reference_spans(body(3000) + "\n\n" + notes) == []
+
+    def test_numbers_inside_auto_numbered_notes_do_not_pass_for_the_numbering(self):
+        notes = "".join(f"1. See Appendix {i} Table A in Abbott, J. (1990). A title. University Press.\n" for i in range(2, 82))
+        assert find_reference_spans(body(3000) + "\n\n" + notes) == []
+
+    @pytest.mark.parametrize("unheaded", [False, True])
+    def test_a_sentence_that_cites_right_after_a_heading_ends_the_list(self, unheaded):
+        opening = "This section is about a decision in 1990 (see pp. 10–12), and it explains why the committee voted.\n\n"
+        section = "## The Committee in Practice\n\n" + opening + C
+        text = (R if unheaded else H) + "\n" + section
+        assert kept(text).endswith(section) and removed(text).count("A title") >= 70
+
+    def test_a_sentence_that_cites_before_an_unheaded_list_is_kept(self):
+        opening = "This section is about a decision in 1990 (see pp. 10–12), and it explains why the committee voted.\n\n"
+        assert kept(opening + R).startswith(opening.strip()) and "A title" not in kept(opening + R)
+
+    def test_a_heading_before_fenced_code_is_kept_whatever_follows_the_code(self):
+        section = "## Code example\n\n```\nprint(1)\n```\n\n"
+        assert kept(H + section + R).startswith(section)
+
+    def test_a_heading_above_the_list_heading_ends_the_list_wherever_the_dense_part_starts(self):
+        section = "# The Committee in Practice\n\n" + C
+        assert kept("## References\n\n" + P + "\n" + R + "\n" + section).endswith(section)
+
+    def test_notes_in_fenced_code_do_not_make_a_mixed_section_notes(self):
+        text = "## Notes and References\n\n```\nNotes\n```\n\n" + "Abbott, J. (1990). A title. University Press.\n" * 4
+        assert "Abbott" not in kept(text)
+
+    @pytest.mark.parametrize("heading", ["## Data  Availability Statement", "## Appendix A: References in the Dataset", "## Related\tWork"])
+    def test_more_stop_headings(self, heading):
+        section = heading + "\n\n" + C
+        assert kept(H + section).endswith(section)
+
+    def test_a_longer_word_is_not_an_appendix(self):
+        from markdowncleaner.reference_lists import _STOP_HEADING
+
+        assert not _STOP_HEADING.search("## Appendixitis\n") and _STOP_HEADING.search("## Appendix\n")
+
+    def test_a_page_break_is_a_line_break_where_the_dense_part_starts(self):
+        lead = "x" * 280 + " The committee met in 1990 (pp. 10–12); this finding matters.\f"
+        assert kept(lead + R.replace("\n", "\f")).startswith(lead)
+
+    @pytest.mark.parametrize("heading", ["## Checking References", "## Internal Cross References", "## Legal References"])
+    def test_a_short_heading_owns_its_section_only_when_entries_follow(self, heading):
+        text = "# T\n\nBody.\n\n" + heading + "\n\nVerify each source before publication.\n\n## Next\n\nKeep this.\n"
+        assert find_reference_spans(text) == []
+
+    def test_many_dense_stretches_under_one_notes_heading_take_no_time(self):
+        text = "## Notes\n\n" + (R + "\n" + P + "\n") * 150
+        t0 = time.perf_counter()
+        assert find_reference_spans(text) == []
+        assert time.perf_counter() - t0 < 3.0
