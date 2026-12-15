@@ -298,6 +298,12 @@ class TestHeadingsAfterAList:
         text = "Appendix B\n\n" + entries(30, sep="\n") + "\n\n" + body(3000) + "\n"
         assert find_reference_spans(text) == []
 
+    @pytest.mark.parametrize("line", ["Chapter 7 of this volume.", "Part 2, reprinted in the same series,"])
+    def test_a_line_of_an_entry_that_opens_like_a_chapter_does_not_end_the_list(self, line):
+        rows = entries(20) + "\n\n" + line + "\n\n" + entries(20, 20)
+        text = body(3000) + "\n\n" + rows + "\n\n## Appendix\n\n" + body(1500, 3) + "\n"
+        assert "part 39" in removed(text)
+
     def test_a_plain_chapter_line_ends_an_unheaded_list(self):
         section = "Chapter Six\n\n" + citing_prose(40) + "\n\n" + body(1500, 3) + "\n"
         text = body(3000) + "\n\n" + entries(30, sep="\n") + "\n\n" + section

@@ -110,7 +110,7 @@ _MIXED_HEADING = re.compile(
 # A heading that starts something other than a list, with or without hashes. A list found
 # by its density ends there.
 _STOP_HEADING = re.compile(
-    _LINE_START + r"[ \t]*(?:#{1,6}[ \t]+)?" + _OPEN + _NUMBER + r"(?:"
+    _LINE_START + r"[ \t]*(?:#{1,6}[ \t]+)?" + _OPEN + _NUMBER + r"(?:(?:"
     r"abstract|introduction|background|related work|literature review|theoretical framework"
     r"|(?:the[ \t]+)?present study|materials?[ \t]+and[ \t]+methods?|methodology|methods?|participants?"
     r"|measures?|procedure|data[ \t]+analys[ei]s|statistical[ \t]+analys[ei]s|results?[ \t]+and[ \t]+discussion"
@@ -119,9 +119,12 @@ _STOP_HEADING = re.compile(
     r"|(?:appendix|supplementary)(?![^\n\f]*\b(?:references|bibliography)\b)[\w \t.:-]*|appendices"
     r"|notes|endnotes|author biograph(?:y|ies)|about the authors?|index|glossary|abbreviations"
     r"|data availability(?: statement)?|author contributions"
-    r"|(?:chapter|part)[ \t]+(?:\d{1,3}|[ivxlc]{1,7}|one|two|three|four|five|six|seven|eight|nine|ten"
-    r"|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\b[^\n\f]{0,80}"
-    r")" + _CLOSE + _LINE_END,
+    r")" + _CLOSE + r"|"
+    # A chapter or part, with or without a title; a title does not end as a sentence does.
+    r"(?:chapter|part)[ \t]+(?:\d{1,3}|[ivxlc]{1,7}|one|two|three|four|five|six|seven|eight|nine|ten"
+    r"|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\b"
+    r"(?:[^\n\f]{0,79}[^\s.,;])?[ \t]*"
+    r")" + _LINE_END,
     re.I | re.M,
 )
 # An entry number at a line start or after whitespace: 1.  1)  [1]  or a bare 1, before a
