@@ -638,20 +638,30 @@ def _resumes_list(text: str, ls: int, le: int, a: int) -> bool:
     )
 
 
-def _start_at_heading(text: str, x: int, y: int, md: _Markdown) -> int:
-    """The start of the list in ``[x, y)``: an ATX heading within the first block, when no
-    line before it reads as an entry (the stretch began a line or two early), else ``x``."""
-    i = bisect.bisect_right(md.heading_starts, x)
-    if i == len(md.heading_starts) or md.heading_starts[i] >= min(y, x + STEP):
+def _skip_leading_text(text: str, x: int, y: int, md: _Markdown) -> int:
+    """The start of the list in ``[x, y)``, when the dense stretch began a line or two
+    early: at an ATX heading within the first block that no entry line precedes, else
+    after the lines at its start that hold words of running text and do not read as
+    entries (the last sentence before the list). A line that is neither stays: it is more
+    likely an entry in an unusual form."""
+    if x in md.list_heading_at or _headings(_LIST_HEADING, text, x, x + 1) or _headings(_MIXED_HEADING, text, x, x + 1):
         return x
-    h = md.heading_starts[i]
-    k = bisect.bisect_left(md.starts, x)
-    while md.starts[k] < h:
-        ls, le = md.starts[k], md.starts[k + 1]
-        if le - ls <= _LONG_LINE and _entry_line(text, ls, le, x):
-            return x
+    start, skipping = x, True
+    k = bisect.bisect_right(md.starts, x) - 1
+    while k < len(md.lines) and md.starts[k] < min(y, x + STEP):
+        ls, le = max(md.starts[k], x), min(md.starts[k + 1], len(text))
         k += 1
-    return h
+        if not text[ls:le].strip():
+            continue
+        if ls in md.heading_at:
+            return ls
+        if le - ls > _LONG_LINE or _entry_line(text, ls, le, x) or _entry_starts(text, ls, x):
+            break
+        if skipping and _PROSE_WORD.search(text, ls, le):
+            start = le
+        else:
+            skipping = False
+    return start if start < y else x
 
 
 def _cut_at_headings(text: str, x: int, y: int, md: _Markdown) -> int:
@@ -733,7 +743,7 @@ def _density_spans(text: str, md: _Markdown | None = None) -> list[tuple[int, in
             # A stop where the stretch starts leaves nothing of it.
             i = bisect.bisect_left(stops, x)
             y_cut = min(y, b, stops[i] if i < len(stops) else y)
-            start = _start_at_heading(text, x, y_cut, md)
+            start = _skip_leading_text(text, x, y_cut, md)
             y_cut = md.first_fenced(start, _cut_at_headings(text, start, y_cut, md))
             # The size test is on the stretch before its end is refined, so a list just
             # over MIN_SPAN is not lost to an end moved back by a line or two. Trimmed by more

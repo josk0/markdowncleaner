@@ -346,6 +346,39 @@ class TestDensityInMarkdown:
         assert kept(text).endswith(after)
         assert removed(text).count(MARK) >= 28
 
+    @pytest.mark.parametrize("pad", range(0, 250, 25))
+    @pytest.mark.parametrize(
+        "last",
+        [
+            "To sum up: such assertions may come naturally to us, but they can do much harm.",
+            "It is worth stressing that this is no part of my project; indeed, Abbott (2016) draws on the same work.",
+        ],
+    )
+    def test_the_sentence_before_an_unheaded_list_is_kept(self, pad, last):
+        lead = body(3000) + "x" * pad + "\n\n" + last + "\n"
+        text = lead + "\n" + entries(30) + "\n"
+        assert kept(text).startswith(lead)
+        assert removed(text).count(MARK) >= 27
+
+    @pytest.mark.parametrize("pad", range(0, 250, 25))
+    @pytest.mark.parametrize(
+        "first",
+        [
+            "Jonathan Baxter. Learning Internal Representations. PhD Thesis, The Flinders University. 1995.",
+            "Kamm Frances Myrna (1983) Killing and letting die: methodological issues Pacific Quarterly, 64: 297-312",
+            "Allen, Colin, Iva Smit, and Wendell Wallach. 2005. Artificial Morality. Ethics and Technology 7, no.",
+        ],
+    )
+    def test_an_odd_first_entry_is_not_taken_for_text(self, pad, first):
+        lead = body(3000) + "x" * pad + "\n\n"
+        text = lead + first + "\n\n" + entries(30) + "\n"
+        from markdowncleaner.reference_lists import _candidate_stretches, _Counts
+
+        # Where the dense stretch begins before the odd entry, the entry goes with the list.
+        dense_from = _candidate_stretches(_Counts(text))[0][0]
+        assert dense_from > len(lead) or first in removed(text)
+        assert pad or dense_from <= len(lead)  # the case does occur
+
     def test_a_short_unheaded_list_is_kept(self):
         assert find_reference_spans(body(3000) + "\n\n" + entries(12) + "\n\n" + body(3000, 2)) == []
 
