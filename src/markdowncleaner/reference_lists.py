@@ -128,7 +128,7 @@ _STOP_HEADING = re.compile(
     r"|measures?|procedure|data[ \t]+analys[ei]s|statistical[ \t]+analys[ei]s|results?[ \t]+and[ \t]+discussion"
     r"|results?|findings?|general[ \t]+discussion|discussion|limitations?|implications?|conclusions?"
     r"|acknowledge?ments?|funding|conflicts?[ \t]+of[ \t]+interest"
-    r"|(?:appendix|supplementary)\b(?![^\n\f]*\b(?:references|bibliography)[^\w\n\f]*\r?(?:$|(?=\f)))[\w \t.:,;&()'’—–-]{0,80}|appendices"
+    r"|(?:appendix|supplementary)(?![a-z])(?![^\n\f]*\b(?:references|bibliography)[^\w\n\f]*\r?(?:$|(?=\f)))[\w \t.:,;&()'’—–-]{0,80}|appendices"
     r"|notes|endnotes|author[ \t]+biograph(?:y|ies)|about[ \t]+the[ \t]+authors?|index|glossary|abbreviations"
     r"|data[ \t]+availability(?:[ \t]+statement)?|author[ \t]+contributions"
     r")" + _CLOSE + r"|"
@@ -286,7 +286,7 @@ def _snap_start(text: str, a: int, c: _Counts, floor: int = 0) -> int:
 # A line that looks like the heading of what follows a list: short, after a blank line or a
 # page break, with no closing full stop or comma ("Appendix", "## Chapter 2").
 _HEADING_LIKE = re.compile(
-    r"(?:(?<=\n\n)|(?<=\f)|(?<=\n\r\n))[ \t#*_]*[A-Z0-9](?:[^\n\f]{0,77}[^\s.,;:*_])?[ \t*_]*\r?$", re.M
+    r"(?:(?<=\n\n)|(?<=\f)|(?<=\n\r\n))[ \t#*_]*[A-Z0-9](?:[^\n\f]{0,77}[^\s.,;:*_])?[ \t*_]*\r?(?:$|(?=\f))", re.M
 )
 # Where a paragraph starts: after a blank line or a page break.
 _PARAGRAPH_BREAK = re.compile(r"\n[ \t\r]*\n|\f")
@@ -684,7 +684,7 @@ def _heading_spans(text: str, md: _Markdown) -> list[tuple[int, int]]:
         if not level or not (mixed or _ATX_LIST_HEADING.match(md.lines[i])):
             i += 1
             continue
-        exact = mixed or bool(_ATX_EXACT_LIST_HEADING.match(md.lines[i]))
+        exact = bool(_ATX_EXACT_LIST_HEADING.match(md.lines[i]))
         j = i + 1
         while j < n and not 0 < md.levels[j] <= level:
             j += 1

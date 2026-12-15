@@ -731,3 +731,15 @@ class TestTextThatMustStayRoundTwo:
     @pytest.mark.parametrize("first", ["Proceed cautiously.", "Further reading follows", "Sources"])
     def test_a_line_without_any_sign_of_an_entry_before_an_unheaded_list_is_kept(self, first):
         assert kept(first + "\n\n" + R).startswith(first) and "A title" not in kept(first + "\n\n" + R)
+
+    def test_a_mixed_section_that_holds_only_code_is_kept(self):
+        text = "## Notes and References\n\n```python\n# This is a comment that we have to keep.\nprint('hello')\n```\n"
+        assert find_reference_spans(text) == []
+
+    def test_an_appendix_label_glued_to_its_number_is_a_stop(self):
+        section = "## Appendix2\n\n" + C
+        assert kept(H + section).endswith(section)
+
+    def test_a_short_line_before_a_page_break_can_end_a_list(self):
+        tail = "\nProtocol\fstudy overview\nHowever, we have learned that the vote was misreported (Abbott, 1990, pp. 12–16).\n"
+        assert kept(R + tail).endswith(tail.lstrip("\n"))
