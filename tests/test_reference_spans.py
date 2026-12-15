@@ -500,13 +500,31 @@ class TestPipeline:
         out = self.clean(self.HEADED)
         assert "## References" not in out and MARK not in out
         assert "## Cross References" in out and "The reply is that procedures" in out
-        assert MARK not in self.clean(self.UNHEADED)
+        # Without a heading the first entries stay: the dense stretch starts a few lines in.
+        assert self.clean(self.UNHEADED).count(MARK) <= 2
 
     def test_without_the_step_the_scorer_still_deletes_scoring_lines(self):
-        out = self.clean(self.HEADED, remove_reference_lists=False)
+        on = dict(remove_reference_lists=False, remove_references_heuristically=True)
+        out = self.clean(self.HEADED, **on)
         assert "## References" in out
-        out = self.clean(self.UNHEADED, remove_reference_lists=False)
+        out = self.clean(self.UNHEADED, **on)
         assert out.count(MARK) < 5
+
+    def test_the_line_scorer_is_off_by_default(self):
+        from markdowncleaner import CleanerOptions
+
+        assert CleanerOptions().remove_references_heuristically is False
+        assert self.UNHEADED.strip() in self.clean(self.UNHEADED, remove_reference_lists=False, crimp_linebreaks=False)
+
+    def test_the_cli_switches_the_line_scorer_on(self, tmp_path):
+        from markdowncleaner.cli import main
+
+        source, target = tmp_path / "in.md", tmp_path / "out.md"
+        source.write_text(self.UNHEADED, encoding="utf-8")
+        assert main([str(source), "-o", str(target), "--keep-references"]) == 0
+        assert target.read_text(encoding="utf-8").count(MARK) == 30
+        assert main([str(source), "-o", str(target), "--keep-references", "--remove-reference-lines"]) == 0
+        assert target.read_text(encoding="utf-8").count(MARK) < 5
 
     def test_with_both_off_a_list_survives_verbatim(self):
         off = dict(remove_reference_lists=False, remove_references_heuristically=False)
@@ -562,7 +580,7 @@ class TestPipeline:
             out = target.read_text(encoding="utf-8")
             assert out.count(MARK) == (2 if name == "headed" else 30)
             assert main([str(source), "-o", str(target)]) == 0
-            assert MARK not in target.read_text(encoding="utf-8")
+            assert target.read_text(encoding="utf-8").count(MARK) <= (0 if name == "headed" else 2)
 
 
 NOTES = "1. See the introduction.\n2. See the previous chapter.\n3. See the discussion above.\n4. See the appendix.\n"

@@ -667,6 +667,8 @@ class TestBibliographyScorer(unittest.TestCase):
         text = "Introduction paragraph here.\n" \
                "Smith, A. & Jones, B. (2021). Title. Journal of Science, 42(3), 100-150.\n" \
                "Conclusion paragraph here."
+        self.assertIn("Journal of Science", self.cleaner.clean_markdown_string(text))  # off by default
+        self.cleaner.options.remove_references_heuristically = True
         result = self.cleaner.clean_markdown_string(text)
         self.assertIn("Introduction", result)
         self.assertIn("Conclusion", result)

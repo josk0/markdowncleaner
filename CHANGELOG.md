@@ -15,7 +15,8 @@ Reference lists are now removed as whole stretches of text by a new first step, 
 ### Changed
 - Reference headings are matched as a whole and no longer come from `sections_to_remove`: `References`, `Bibliography`, `Reference List`, `References Cited`, `Works Cited`, `Literature Cited`, `Literatur(verzeichnis)`, with or without a section number, emphasis or a closing colon, and headings of up to four words that end in `References` or `Bibliography` (`Selected References`) when an entry follows them. A longer heading that merely contains the word (`Annotated Bibliography of ...`) no longer has its section removed
 - A section headed `References and Notes` or `Notes and References` is removed unless its content reads as notes or as running text. 0.4.0 removed the second always and the first never
-- `--keep-references` now also keeps reference lists. In 0.4.0 it only switched off the line scorer, and a `References` section was still removed
+- **The line scorer is off by default** (`remove_references_heuristically=False`). With reference lists removed as a whole it had little left to do, and what it still deleted was mostly citation footnotes and body sentences. Switch it on with `remove_references_heuristically=True` or `--remove-reference-lines`
+- `--keep-references` now keeps reference lists. In 0.4.0 it only switched off the line scorer, and a `References` section was still removed
 - `remove_sections=False` no longer keeps reference sections; use `remove_reference_lists=False`
 - A custom patterns file that lists reference headings under `sections_to_remove` still removes them the old way
 

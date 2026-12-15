@@ -119,7 +119,13 @@ def parse_args(args: Optional[List[str]] = None) -> argparse.Namespace:
     parser.add_argument(
         "--keep-references",
         action="store_true",
-        help="Don't remove reference lists and bibliographic lines"
+        help="Don't remove reference lists"
+    )
+
+    parser.add_argument(
+        "--remove-reference-lines",
+        action="store_true",
+        help="Also remove single lines that score as bibliographic references (off by default: it can delete body text)"
     )
 
     return parser.parse_args(args)
@@ -143,7 +149,7 @@ def main(args: Optional[List[str]] = None) -> int:
         remove_within_lines=not parsed_args.keep_inline_patterns,
         contract_empty_lines=not parsed_args.keep_empty_lines,
         crimp_linebreaks=not parsed_args.no_crimping,
-        remove_references_heuristically=not parsed_args.keep_references,
+        remove_references_heuristically=parsed_args.remove_reference_lines,
         remove_reference_lists=not parsed_args.keep_references,
     )
 

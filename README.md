@@ -116,7 +116,7 @@ markdowncleaner input.md --no-replacements --keep-inline-patterns
 # Disable formatting operations
 markdowncleaner input.md --no-crimping --keep-empty-lines
 
-# Keep reference lists and bibliographic lines
+# Keep reference lists
 markdowncleaner input.md --keep-references
 ```
 
@@ -137,7 +137,8 @@ markdowncleaner input.md --keep-references
 - `--keep-inline-patterns`: Don't remove inline patterns like citations
 - `--keep-empty-lines`: Don't contract consecutive empty lines
 - `--no-crimping`: Don't crimp linebreaks (fix line break errors from PDF conversion)
-- `--keep-references`: Don't remove reference lists or bibliographic reference lines
+- `--keep-references`: Don't remove reference lists
+- `--remove-reference-lines`: Also remove single lines that score as bibliographic references (off by default: it can delete body text)
 
 ### Batch Processing Script
 
@@ -207,7 +208,7 @@ All available `CleanerOptions`:
 - `remove_within_lines`: Remove specific patterns within lines (default: True)
 - `contract_empty_lines`: Reduce multiple consecutive empty lines to one (default: True)
 - `crimp_linebreaks`: Fix line break errors from PDF conversion (default: True)
-- `remove_references_heuristically`: Heuristically detect and remove bibliographic reference lines by scoring lines based on bibliographic patterns (default: True)
+- `remove_references_heuristically`: Heuristically detect and remove bibliographic reference lines by scoring lines based on bibliographic patterns. It works on single lines anywhere in the document and can delete body sentences and citation footnotes (default: False)
 - `remove_reference_lists`: Remove reference lists: the section under a heading such as `References`, `Bibliography` or `Works Cited`, and stretches of about 2,000 characters or more that read as a reference list without such a heading. Endnotes are kept where they can be told from a list (default: True)
 
 ## License

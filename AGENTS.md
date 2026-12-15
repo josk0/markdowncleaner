@@ -30,7 +30,7 @@ This is a Python package for cleaning markdown documents, particularly academic 
 - **`src/markdowncleaner/markdowncleaner.py`**: Main `MarkdownCleaner` class and `CleanerOptions` dataclass. The `clean_markdown_string()` method applies cleaning operations in this order:
   1. Encoding fixes (ftfy)
   2. Reference-list removal (`reference_lists.find_reference_spans`); first, because later steps delete the lines a list is recognised by
-  3. Heuristic bibliographic line removal (scoring-based)
+  3. Heuristic bibliographic line removal (scoring-based; off by default)
   4. Multiple space reduction (always applied, outside fenced code)
   5. Quote normalization
   6. Short line removal

@@ -54,7 +54,7 @@ class CleanerOptions:
     remove_within_lines: bool = True
     contract_empty_lines: bool = True
     crimp_linebreaks: bool = True
-    remove_references_heuristically: bool = True
+    remove_references_heuristically: bool = False
     remove_reference_lists: bool = True
 
 
