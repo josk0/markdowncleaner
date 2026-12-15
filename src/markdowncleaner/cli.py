@@ -77,7 +77,7 @@ def parse_args(args: Optional[List[str]] = None) -> argparse.Namespace:
     parser.add_argument(
         "--keep-sections",
         action="store_true",
-        help="Don't remove sections like References, Acknowledgements, etc."
+        help="Don't remove sections like Acknowledgements, Funding, etc."
     )
 
     parser.add_argument(
@@ -119,7 +119,7 @@ def parse_args(args: Optional[List[str]] = None) -> argparse.Namespace:
     parser.add_argument(
         "--keep-references",
         action="store_true",
-        help="Don't heuristically detect and remove references"
+        help="Don't remove reference lists and bibliographic lines"
     )
 
     return parser.parse_args(args)
@@ -144,6 +144,7 @@ def main(args: Optional[List[str]] = None) -> int:
         contract_empty_lines=not parsed_args.keep_empty_lines,
         crimp_linebreaks=not parsed_args.no_crimping,
         remove_references_heuristically=not parsed_args.keep_references,
+        remove_reference_lists=not parsed_args.keep_references,
     )
 
     # Load patterns from custom config or use defaults

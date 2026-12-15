@@ -5,6 +5,7 @@ import logging
 import re
 import ftfy
 from markdowncleaner.config.loader import get_default_patterns, CleaningPatterns
+from markdowncleaner.reference_lists import find_reference_spans
 from markdowncleaner._markdown import (  # noqa: F401  (re-exported)
     _ATX_HEADING_REGEX, _ATX_CLOSING_REGEX, _CODE_FENCE_REGEX, _fence_mask, _heading_levels,
 )
@@ -54,6 +55,7 @@ class CleanerOptions:
     contract_empty_lines: bool = True
     crimp_linebreaks: bool = True
     remove_references_heuristically: bool = True
+    remove_reference_lists: bool = True
 
 
 class MarkdownCleaner:
@@ -123,6 +125,11 @@ class MarkdownCleaner:
             if ftfy.is_bad(content):
                 content = ftfy.fix_text(content)
 
+        # Remove reference lists. First, because the later steps delete the lines and
+        # short entries by which a list is recognised.
+        if self.options.remove_reference_lists:
+            content = self._remove_reference_lists(content)
+
         # Heuristically detect and remove blocks of lines with bibliographic information
         if self.options.remove_references_heuristically:
             content = self._remove_bibliographic_lines(content)
@@ -172,6 +179,29 @@ class MarkdownCleaner:
             content = self._contract_empty_lines(content)
 
         return content
+
+    def _remove_reference_lists(self, text: str) -> str:
+        """
+        Remove reference lists (bibliographies): the sections under headings such as
+        'References' or 'Works Cited', and stretches that read as a reference list
+        without such a heading. Endnotes are kept.
+
+        Args:
+            text: Input text to clean
+
+        Returns:
+            Text with reference lists removed
+        """
+        pieces = []
+        at = 0
+        for start, end in find_reference_spans(text):
+            pieces.append(text[at:start])
+            # A list that started inside a line leaves a line break in its place
+            if start > 0 and text[start - 1] != '\n':
+                pieces.append('\n')
+            at = end
+        pieces.append(text[at:])
+        return ''.join(pieces)
 
     def _remove_bibliographic_lines(self, text: str, score_threshold: int = 3) -> str:
         """

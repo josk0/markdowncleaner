@@ -10,7 +10,7 @@ import sys
 
 import pytest
 
-from markdowncleaner.reference_lists import _density_spans as find_reference_spans
+from markdowncleaner.reference_lists import find_reference_spans
 
 SURNAMES = [
     "Abbott",

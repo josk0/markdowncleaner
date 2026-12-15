@@ -1,0 +1,469 @@
+"""Reference lists in Markdown: headings, stray headings, stops, fenced code.
+
+All text here is synthetic.
+"""
+
+from __future__ import annotations
+
+import time
+
+import pytest
+
+from markdowncleaner.reference_lists import find_reference_spans
+
+from .test_reference_lists import SURNAMES, author_year_entry, body, endnotes, numbered_bibliography
+
+
+def entries(n: int, start: int = 0, sep: str = "\n\n", bullet: str = "") -> str:
+    return sep.join(bullet + author_year_entry(start + i) for i in range(n))
+
+
+def citing_prose(n: int, sep: str = "\n") -> str:
+    """Sentences that cite as densely as a list does, one to a line."""
+    return sep.join(
+        f"{SURNAMES[i % 16]}, J. K. ({1980 + i}, pp. {10 + i}–{20 + i}) reported the same in the "
+        f"Journal of Applied Inquiry, vol. {i + 1}."
+        for i in range(n)
+    )
+
+
+def removed(text: str) -> str:
+    return "".join(text[a:b] for a, b in find_reference_spans(text))
+
+
+def kept(text: str) -> str:
+    pieces, at = [], 0
+    for a, b in find_reference_spans(text):
+        pieces.append(text[at:a])
+        at = b
+    pieces.append(text[at:])
+    return "".join(pieces)
+
+
+TWO = "Abbott, J. (2001). A title. Some Press.\n\nBarker, M. (2003). Another title. Other Press.\n\n"
+MARK = "decision making under constraint"  # in every generated entry
+
+
+class TestHeadedLists:
+    """A reference heading is enough: its section goes, whatever its length or content."""
+
+    @pytest.mark.parametrize(
+        "heading",
+        [
+            "## References",
+            "# REFERENCES",
+            "## 7. References",
+            "## 7 References",
+            "## References.",
+            "## References:",
+            "## References ##",
+            "## Bibliography",
+            "## Works Cited",
+            "## List of Works Cited",
+            "## Literature Cited",
+            "## Selected References",
+            "## Further References",
+            "## Select Bibliography",
+            "### A. References",
+            "## **VII. Reference List:** ##",
+            "## <u>References</u>",
+            "## *References*",
+            "## References and Further Reading",
+            "## Literaturverzeichnis",
+            "## Literatur",
+        ],
+    )
+    def test_a_short_section_under_a_list_heading_is_removed(self, heading):
+        before, after = "# Title\n\nSome body text.\n\n", "# Appendix\n\nMore text.\n"
+        assert kept(before + heading + "\n\n" + TWO + after) == before + after
+
+    def test_a_heading_without_content_at_the_end(self):
+        assert kept("# Title\n\nBody.\n\n## References") == "# Title\n\nBody.\n\n"
+        assert kept("# Title\n\nBody.\n\n## References\n") == "# Title\n\nBody.\n\n"
+
+    @pytest.mark.parametrize(
+        "heading",
+        [
+            "## Cross-References",
+            "## Cross References",
+            "## Annotated Bibliography of Committee Studies",
+            "## Preferences",
+            "## References to earlier work",
+            "## A Long Heading That Ends With References",
+            "## Self-References",
+            "#References",
+            "    ## References",
+            "## Bibliography and Index",
+        ],
+    )
+    def test_other_headings_are_kept(self, heading):
+        text = "# Title\n\nSome body text.\n\n" + heading + "\n\n" + TWO + "## Appendix\n\nMore text.\n"
+        assert find_reference_spans(text) == []
+
+    def test_the_section_runs_to_the_next_heading_of_its_level_or_above(self):
+        text = "# T\n\nBody.\n\n## References\n\n" + TWO + "### Further Reading\n\n" + TWO
+        assert kept(text + "## Next\n\nText.\n") == "# T\n\nBody.\n\n## Next\n\nText.\n"
+        assert kept(text + "# Next\n\nText.\n") == "# T\n\nBody.\n\n# Next\n\nText.\n"
+        assert kept(text + "#### Deeper\n\nText.\n") == "# T\n\nBody.\n\n"
+
+    def test_a_list_heading_owns_its_section_even_when_it_reads_as_notes(self):
+        notes = endnotes(40, heading=False).strip() + "\n\n"
+        text = "# T\n\n" + body(3000) + "\n\n## References\n\n" + notes + "## Next\n\nText.\n"
+        assert "Ibid." not in kept(text)
+        assert kept(text).endswith("\n\n## Next\n\nText.\n")
+
+    def test_a_deeper_notes_heading_goes_with_the_list_section(self):
+        text = "# T\n\nBody.\n\n## References\n\n" + TWO + "### Notes\n\n1. See above.\n\n## Next\n\nText.\n"
+        assert kept(text) == "# T\n\nBody.\n\n## Next\n\nText.\n"
+
+    def test_a_notes_heading_of_the_same_level_ends_the_section(self):
+        text = "# T\n\nBody.\n\n## References\n\n" + TWO + "## Notes\n\n1. See above.\n"
+        assert kept(text) == "# T\n\nBody.\n\n## Notes\n\n1. See above.\n"
+
+    def test_a_heading_inside_fenced_code_is_no_heading(self):
+        text = "# T\n\nBody.\n\n```\n# References\n\n" + TWO + "```\n\nMore.\n"
+        assert find_reference_spans(text) == []
+
+    def test_two_chapters_with_their_own_lists(self):
+        ch1, ch2 = body(4000, 1), body(4000, 5)
+        text = (
+            "# Chapter One: Committees\n\n" + ch1 + "\n\n## References\n\n" + entries(30) + "\n\n"
+            "# Chapter Two: Procedures\n\n" + ch2 + "\n\n## References\n\n" + entries(30, 50) + "\n"
+        )
+        assert kept(text) == "# Chapter One: Committees\n\n" + ch1 + "\n\n# Chapter Two: Procedures\n\n" + ch2 + "\n\n"
+
+    def test_crlf_and_form_feeds_outside_the_list_are_untouched(self):
+        before = "# T\r\n\r\nBody one.\fBody two.\r\n\r\n"
+        after = "## Appendix\r\n\r\nText.\fMore.\r\n"
+        assert kept(before + "## References\r\n\r\n" + TWO.replace("\n", "\r\n") + after) == before + after
+
+
+class TestMixedHeadings:
+    """``References and Notes``: removed unless the content reads as notes."""
+
+    @pytest.mark.parametrize("heading", ["## References and Notes", "## Notes and References", "## REFERENCES AND NOTES"])
+    @pytest.mark.parametrize("n", [4, 40])
+    def test_a_list_is_removed(self, heading, n):
+        before, after = "# T\n\n" + body(3000) + "\n\n", "## Appendix\n\nMore text.\n"
+        text = before + heading + "\n\n" + numbered_bibliography(n, "dot").strip() + "\n\n" + after
+        assert kept(text) == before + after
+
+    @pytest.mark.parametrize("heading", ["## References and Notes", "## Notes and References"])
+    def test_notes_are_kept_whole(self, heading):
+        text = "# T\n\n" + body(3000) + "\n\n" + heading + "\n\n" + endnotes(40, heading=False).strip() + "\n"
+        assert find_reference_spans(text) == []
+
+
+class TestStrayHeadings:
+    """A running head or a DOI that the converter made a heading does not end a list."""
+
+    @pytest.mark.parametrize("stray", ["## 16 A. Author", "## s11023-010-9191-1", "## Data", "### Journal of Things"])
+    @pytest.mark.parametrize("bullet", ["", "- "])
+    def test_the_list_goes_on_after_a_stray_heading(self, stray, bullet):
+        b0, tail = body(3000), body(1500, 3)
+        text = (
+            b0 + "\n\n## References\n\n" + entries(15, bullet=bullet) + "\n\n" + stray + "\n\n"
+            + entries(25, 15, bullet=bullet) + "\n\n## Appendix\n\n" + tail + "\n"
+        )
+        k = kept(text)
+        assert MARK not in k and stray not in k
+        assert k.startswith(b0) and k.endswith("## Appendix\n\n" + tail + "\n")
+
+    def test_a_heading_above_the_list_heading_ends_the_list(self):
+        rest = "# The Committee in Practice\n\n" + entries(25, 15) + "\n"
+        text = body(3000) + "\n\n## References\n\n" + entries(15) + "\n\n" + rest
+        assert kept(text).endswith(rest)
+
+    def test_a_wrapped_entry_after_the_stray_heading(self):
+        wrapped = "of voting and deliberation in small committees and\nlarge assemblies under uncertainty about outcomes\n"
+        text = (
+            body(3000) + "\n\n## References\n\n" + entries(15, sep="\n") + "\n\n## Data\n\n" + wrapped
+            + entries(25, 15, sep="\n") + "\n\n## Appendix\n\nMore text.\n"
+        )
+        k = kept(text)
+        assert MARK not in k and "## Data" not in k
+        assert k.endswith("## Appendix\n\nMore text.\n")
+
+    def test_two_stray_headings_in_a_row(self):
+        text = (
+            body(3000) + "\n\n## References\n\n" + entries(15) + "\n\n## 16 A. Author\n\n## Minds and Machines\n\n"
+            + entries(25, 15) + "\n\n## Appendix\n\nMore text.\n"
+        )
+        k = kept(text)
+        assert MARK not in k and "Minds and Machines" not in k
+        assert k.endswith("## Appendix\n\nMore text.\n")
+
+    def test_a_running_head_after_every_few_entries(self):
+        pages = "\n\n## 16 A. Author\n\n".join(entries(6, 6 * i) for i in range(7))
+        text = body(3000) + "\n\n## References\n\n" + pages + "\n\n## Appendix\n\nMore text.\n"
+        k = kept(text)
+        assert MARK not in k and "A. Author" not in k
+        assert k.endswith("## Appendix\n\nMore text.\n")
+
+    def test_a_short_list_tail_after_a_stray_heading_before_a_real_one(self):
+        tail = body(1500, 3)
+        text = (
+            body(3000) + "\n\n## References\n\n" + entries(30) + "\n\n## 16 A. Author\n\n" + entries(2, 30)
+            + "\n\n## Results\n\n" + tail + "\n"
+        )
+        k = kept(text)
+        assert MARK not in k
+        assert k.endswith("## Results\n\n" + tail + "\n")
+
+    def test_bibliography_subheadings_do_not_end_an_unheaded_list(self):
+        text = (
+            body(3000) + "\n\n" + entries(20) + "\n\n## Secondary Sources\n\n" + entries(20, 20) + "\n\n"
+            + "## Appendix\n\n" + body(1500, 3) + "\n"
+        )
+        assert "Secondary Sources" not in kept(text)
+        assert removed(text).count(MARK) >= 38
+
+
+class TestHeadingsAfterAList:
+    """A real heading after a list ends it, also when its text cites as densely as a list."""
+
+    @pytest.mark.parametrize(
+        "heading",
+        [
+            "## Results",
+            "## Glossary",
+            "## Data availability",
+            "## Data Availability Statement",
+            "## Appendix A. Proofs",
+            "## Appendix B: Further Tables",
+            "## Supplementary Material",
+            "## Author Contributions",
+            "## About the Authors",
+            "## 5. Discussion",
+            "## Acknowledgments",
+            "# Chapter Five: Methods",
+            "## Chapter 5",
+            "# Part II: Institutions",
+        ],
+    )
+    @pytest.mark.parametrize("unheaded", [False, True])
+    def test_citing_prose_under_a_heading_after_a_list_is_kept(self, heading, unheaded):
+        section = heading + "\n\n" + citing_prose(40) + "\n\n" + body(1500, 3) + "\n"
+        start = "\n\n" if unheaded else "\n\n## References\n\n"
+        text = body(3000) + start + entries(30) + "\n\n" + section
+        k = kept(text)
+        assert k.endswith(section)
+        assert removed(text).count(MARK) >= 27  # an unheaded list may lose its first entries
+
+    @pytest.mark.parametrize("unheaded", [False, True])
+    def test_any_heading_ends_the_list_when_no_entry_follows_it(self, unheaded):
+        opening = "The committee met again in the spring.\nIt considered the procedure once more.\nNothing changed.\n"
+        section = "## The Committee in Practice\n\n" + opening + citing_prose(40) + "\n\n" + body(1500, 3) + "\n"
+        start = "\n\n" if unheaded else "\n\n## References\n\n"
+        text = body(3000) + start + entries(30) + "\n\n" + section
+        assert kept(text).endswith(section)
+        assert removed(text).count(MARK) >= 27
+
+    def test_citing_lines_right_after_an_unknown_heading_go_with_the_list(self):
+        # A known limit: lines that cite like entries, under a heading that is not recognised.
+        section = "### The Committee in Practice\n\n" + citing_prose(40) + "\n\n"
+        text = body(3000) + "\n\n## References\n\n" + entries(30) + "\n\n" + section + "## Next\n\n" + body(1500, 3) + "\n"
+        assert "reported the same" not in kept(text)
+
+    def test_a_stop_heading_where_the_dense_stretch_starts(self):
+        text = "Appendix B\n\n" + entries(30, sep="\n") + "\n\n" + body(3000) + "\n"
+        assert find_reference_spans(text) == []
+
+    def test_a_plain_chapter_line_ends_an_unheaded_list(self):
+        section = "Chapter Six\n\n" + citing_prose(40) + "\n\n" + body(1500, 3) + "\n"
+        text = body(3000) + "\n\n" + entries(30, sep="\n") + "\n\n" + section
+        assert kept(text).endswith(section)
+
+
+class TestDensityInMarkdown:
+    @pytest.mark.parametrize("bullet", ["", "- ", "* "])
+    def test_an_unheaded_list_is_removed(self, bullet):
+        b0 = body(3000)
+        text = b0 + "\n\n" + entries(25, bullet=bullet) + "\n"
+        assert kept(text).startswith(b0)
+        assert removed(text).count(MARK) >= 22
+
+    def test_an_unheaded_list_at_the_start(self):
+        tail = body(3000)
+        text = entries(25, sep="\n") + "\n\n" + tail + "\n"
+        assert kept(text).endswith(tail + "\n")
+        assert removed(text).count(MARK) >= 24
+
+    def test_a_short_unheaded_list_is_kept(self):
+        assert find_reference_spans(body(3000) + "\n\n" + entries(12) + "\n\n" + body(3000, 2)) == []
+
+    def test_a_plain_heading_line_starts_the_list(self):
+        b0, tail = body(3000), body(1500, 3)
+        text = b0 + "\n\nReferences\n\n" + entries(25) + "\n\n## Appendix\n\n" + tail + "\n"
+        k = kept(text)
+        assert MARK not in k and "References" not in k
+        assert k.startswith(b0) and k.endswith("## Appendix\n\n" + tail + "\n")
+
+    def test_a_plain_line_that_ends_in_bibliography_is_no_list_heading(self):
+        # The line belongs to an entry; as a heading it would split the list in two.
+        rows = entries(12, sep="\n") + "\nA Selected Bibliography\n" + entries(12, 12, sep="\n")
+        text = body(3000) + "\n\n" + rows + "\n"
+        assert len(find_reference_spans(text)) == 1
+        assert removed(text).count(MARK) >= 23
+
+    @pytest.mark.parametrize(
+        "style",
+        [
+            "- [{i}] {s} Name, Other Person, and Third Author. A study of things, part {i}. In Proceedings of KDD, {y}.",
+            "- {s} Name and Other Person. A study of things, part {i}. arXiv preprint arXiv:16{i:02d}.06565, {y}.",
+            "- {i}. {s} Name, Other Person. A study of things, part {i}. Computing Surveys, {y}.",
+            "- {s} R ({y}) A study of things, part {i}. Philos Technol {v}({i}):543-556",
+            "{i}. {s} R, Other P. A study of things, part {i}. Lancet. {y};{v}({i}):543-556.",
+        ],
+    )
+    def test_bulleted_and_numbered_styles(self, style):
+        rows = [style.format(s=SURNAMES[i % 16], i=i, y=1990 + i, v=10 + i) for i in range(1, 41)]
+        text = body(6000) + "\n\n" + "\n".join(rows) + "\n"
+        assert "part 20" in removed(text) and "part 40" in removed(text)
+
+    def test_bulleted_numbered_notes_are_kept(self):
+        notes = "\n".join("- " + line for line in endnotes(60, heading=False).strip().split("\n"))
+        assert find_reference_spans(body(9000) + "\n\n" + notes + "\n") == []
+
+    def test_unnumbered_discursive_notes_are_kept(self):
+        notes = "\n\n".join(
+            f"This is not what {SURNAMES[i % 16]} ({1980 + i}, pp. {10 + i}–{20 + i}) had in mind, but it is "
+            f"what we would expect if the committee was right; see the Journal of Applied Inquiry, vol. {i + 1}."
+            for i in range(30)
+        )
+        assert find_reference_spans(body(3000) + "\n\n" + notes + "\n") == []
+
+    def test_unnumbered_notes_made_only_of_citations_are_removed(self):
+        # A known limit: without numbers or prose, nothing tells these notes from a list.
+        notes = "\n\n".join(
+            f"{SURNAMES[i % 16]}, The Limits of Procedure (Oxford: Oxford University Press, {1980 + i}), pp. {10 + i}–{20 + i}."
+            for i in range(40)
+        )
+        assert "Limits of Procedure" in removed(body(3000) + "\n\n" + notes + "\n")
+
+
+class TestFencedCode:
+    def test_a_list_inside_fenced_code_is_kept(self):
+        text = body(3000) + "\n\n```\n" + entries(30, sep="\n") + "\n```\n\n" + body(1500, 2) + "\n"
+        assert find_reference_spans(text) == []
+
+    def test_a_list_is_cut_at_fenced_code(self):
+        fence = "```\nprint('Abbott, J. K. (1990). Journal of Applied Inquiry, 3, 100–120.')\n```\n"
+        text = body(3000) + "\n\n" + entries(30, sep="\n") + "\n" + fence + entries(30, 30, sep="\n") + "\n"
+        ((a, b),) = find_reference_spans(text)
+        assert text[a:b].count(MARK) >= 29
+        assert b <= text.index("```")
+
+    def test_an_unclosed_fence_is_text(self):
+        text = body(3000) + "\n\n```\n\n" + entries(30, sep="\n") + "\n"
+        assert removed(text).count(MARK) >= 27
+
+
+class TestSpans:
+    def test_spans_are_sorted_disjoint_and_not_touching(self):
+        text = (
+            body(3000) + "\n\n## References\n\n" + entries(15) + "\n\n## 16 A. Author\n\n" + entries(25, 15)
+            + "\n\n## Next\n\n" + body(3000, 2) + "\n\n## Bibliography\n\n" + TWO
+        )
+        spans = find_reference_spans(text)
+        assert len(spans) == 2
+        assert all(0 <= a < b <= len(text) for a, b in spans)
+        assert all(b1 < a2 for (_, b1), (a2, _) in zip(spans, spans[1:]))
+
+    def test_run_time_grows_with_the_text_not_faster(self):
+        def seconds(text: str) -> float:
+            best = 1e9
+            for _ in range(3):
+                t0 = time.perf_counter()
+                find_reference_spans(text)
+                best = min(best, time.perf_counter() - t0)
+            return best
+
+        doc = body(40000) + "\n\n## References\n\n" + entries(300) + "\n\n## 16 A. Author\n\n" + entries(300, 300) + "\n\n"
+        many = "## References\n\n" + TWO
+        for unit, reps in ((doc, 4), (many, 1250)):
+            t1, t4 = seconds(unit * reps), seconds(unit * reps * 4)
+            assert t4 < 6 * max(t1, 0.01)
+
+
+class TestPipeline:
+    """The cleaner's step, its option, the patterns file and the command-line flag."""
+
+    BODY = "# Title\n\n" + body(3000) + "\n\n"
+    SHORT = entries(2) + "\n\n"
+    HEADED = BODY + "## References\n\n" + SHORT + "## Cross References\n\n" + body(600, 2) + "\n"
+    UNHEADED = BODY + entries(30) + "\n"
+
+    @staticmethod
+    def clean(text: str, patterns=None, **options) -> str:
+        from markdowncleaner import CleanerOptions, MarkdownCleaner
+
+        return MarkdownCleaner(patterns=patterns, options=CleanerOptions(**options)).clean_markdown_string(text)
+
+    def test_default_removes_headed_and_unheaded_lists(self):
+        out = self.clean(self.HEADED)
+        assert "## References" not in out and MARK not in out
+        assert "## Cross References" in out and "The reply is that procedures" in out
+        assert MARK not in self.clean(self.UNHEADED)
+
+    def test_without_the_step_the_scorer_still_deletes_scoring_lines(self):
+        out = self.clean(self.HEADED, remove_reference_lists=False)
+        assert "## References" in out
+        out = self.clean(self.UNHEADED, remove_reference_lists=False)
+        assert out.count(MARK) < 5
+
+    def test_with_both_off_a_list_survives_verbatim(self):
+        off = dict(remove_reference_lists=False, remove_references_heuristically=False)
+        assert self.SHORT in self.clean(self.HEADED, **off)
+        assert self.clean(self.UNHEADED, **off).count(MARK) == 30
+
+    def test_the_step_does_not_depend_on_section_removal(self):
+        out = self.clean(self.HEADED, remove_sections=False)
+        assert MARK not in out and "## References" not in out
+
+    def test_the_step_alone_changes_nothing_else(self):
+        from markdowncleaner import CleanerOptions
+
+        off = {k: False for k, v in vars(CleanerOptions()).items() if isinstance(v, bool)}
+        off["remove_reference_lists"] = True
+        text = "# T\r\n\r\nBody one.\fBody two.\r\n\r\n## References\r\n\r\nAbbott, J. (2001). A title.\r\n\r\n# Next\r\n\r\nx\r\n"
+        assert self.clean(text, **off) == "# T\r\n\r\nBody one.\fBody two.\r\n\r\n# Next\r\n\r\nx\r\n"
+
+    def test_a_list_cut_inside_a_line_leaves_a_line_break(self):
+        from markdowncleaner import MarkdownCleaner
+        from markdowncleaner import markdowncleaner as module
+
+        text = "Body text. References one two. More body."
+        original = module.find_reference_spans
+        module.find_reference_spans = lambda _: [(11, 31)]
+        try:
+            assert MarkdownCleaner()._remove_reference_lists(text) == "Body text. \nMore body."
+        finally:
+            module.find_reference_spans = original
+
+    def test_reference_patterns_in_a_custom_file_keep_the_old_heading_rule(self):
+        from markdowncleaner.config.loader import get_default_patterns
+
+        patterns = get_default_patterns()
+        assert not [p for p in patterns.sections_to_remove if "References" in p or "Bibliography" in p or "Cited" in p]
+        patterns.sections_to_remove.append(r"References\s?\.?$")
+        out = self.clean(self.HEADED, patterns=patterns, remove_reference_lists=False, remove_references_heuristically=False)
+        assert "References" not in out and MARK not in out
+
+    def test_unheaded_notes_are_kept_by_the_step(self):
+        from markdowncleaner import MarkdownCleaner
+
+        text = self.BODY + endnotes(60, heading=False).strip() + "\n"
+        assert MarkdownCleaner()._remove_reference_lists(text) == text
+
+    def test_keep_references_keeps_headed_and_unheaded_lists(self, tmp_path):
+        from markdowncleaner.cli import main
+
+        for name, text in (("headed", self.HEADED), ("unheaded", self.UNHEADED)):
+            source, target = tmp_path / f"{name}.md", tmp_path / f"{name}-out.md"
+            source.write_text(text, encoding="utf-8")
+            assert main([str(source), "-o", str(target), "--keep-references"]) == 0
+            out = target.read_text(encoding="utf-8")
+            assert out.count(MARK) == (2 if name == "headed" else 30)
+            assert main([str(source), "-o", str(target)]) == 0
+            assert MARK not in target.read_text(encoding="utf-8")
