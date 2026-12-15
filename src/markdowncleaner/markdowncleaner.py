@@ -5,6 +5,9 @@ import logging
 import re
 import ftfy
 from markdowncleaner.config.loader import get_default_patterns, CleaningPatterns
+from markdowncleaner._markdown import (  # noqa: F401  (re-exported)
+    _ATX_HEADING_REGEX, _ATX_CLOSING_REGEX, _CODE_FENCE_REGEX, _fence_mask, _heading_levels,
+)
 
 _logger = logging.getLogger(__name__)
 
@@ -16,50 +19,6 @@ _DOUBLE_QUOTES = ["\u00ab", "\u2039", "\u00bb", "\u203a", "\u201e", "\u201c", "\
 _SINGLE_QUOTES = ["\u2018", "\u201b", "\u2019", "\u275b", "\u275c", "\u00b4"]
 _DOUBLE_QUOTES_REGEX = re.compile("|".join(_DOUBLE_QUOTES))
 _SINGLE_QUOTES_REGEX = re.compile("|".join(_SINGLE_QUOTES))
-
-# ATX heading: up to 3 spaces, 1-6 hashes, then whitespace or end of line (CommonMark)
-_ATX_HEADING_REGEX = re.compile(r'^ {0,3}(#{1,6})(?:\s|$)')
-# ATX closing sequence, e.g. the trailing ' ##' in '## References ##'
-_ATX_CLOSING_REGEX = re.compile(r'\s+#+\s*$')
-# Code fence opener/closer (up to 3 spaces of indentation; 4 is indented code):
-# group 1 is the fence, group 2 any info string.
-# A backtick fence's info string may not contain backticks ('```x```' is inline code).
-_CODE_FENCE_REGEX = re.compile(r'^ {0,3}(`{3,}(?=[^`]*$)|~{3,})(.*)$')
-
-
-def _fence_mask(lines: list[str]) -> list[bool]:
-    """Return, for each line, whether it belongs to a fenced code block (fences included).
-
-    A fence that never closes is treated as stray text, so it does not swallow
-    the rest of the document.
-    """
-    mask = [False] * len(lines)
-    fence = None
-    fence_start = 0
-    for idx, raw_line in enumerate(lines):
-        fence_match = _CODE_FENCE_REGEX.match(raw_line.rstrip())
-        if fence is None:
-            if fence_match:
-                fence = fence_match.group(1)
-                fence_start = idx
-        elif fence_match and fence_match.group(1).startswith(fence) and not fence_match.group(2).strip():
-            for j in range(fence_start, idx + 1):
-                mask[j] = True
-            fence = None
-    return mask
-
-
-def _heading_levels(lines: list[str]) -> list[int]:
-    """Return the heading level of each line (0 = not a heading).
-
-    A heading needs a space after its hashes ('#tag' is not one), and lines
-    inside fenced code blocks are never headings (a '# comment' in code).
-    """
-    levels = []
-    for raw_line, in_fence in zip(lines, _fence_mask(lines)):
-        heading_match = None if in_fence else _ATX_HEADING_REGEX.match(raw_line)
-        levels.append(len(heading_match.group(1)) if heading_match else 0)
-    return levels
 
 
 def _is_list_item(line: str) -> bool:
