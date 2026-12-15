@@ -208,7 +208,7 @@ All available `CleanerOptions`:
 - `contract_empty_lines`: Reduce multiple consecutive empty lines to one (default: True)
 - `crimp_linebreaks`: Fix line break errors from PDF conversion (default: True)
 - `remove_references_heuristically`: Heuristically detect and remove bibliographic reference lines by scoring lines based on bibliographic patterns (default: True)
-- `remove_reference_lists`: Remove reference lists: the section under a heading such as `References`, `Bibliography` or `Works Cited`, and stretches of at least 2,000 characters that read as a reference list without such a heading. Endnotes are kept where they can be told from a list (default: True)
+- `remove_reference_lists`: Remove reference lists: the section under a heading such as `References`, `Bibliography` or `Works Cited`, and stretches of about 2,000 characters or more that read as a reference list without such a heading. Endnotes are kept where they can be told from a list (default: True)
 
 ## License
 

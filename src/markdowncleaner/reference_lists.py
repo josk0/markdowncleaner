@@ -741,9 +741,9 @@ def _reads_as_sentence(text: str, ls: int, le: int, a: int) -> bool:
 def _skip_leading_text(text: str, x: int, y: int, md: _Markdown) -> int:
     """The start of the list in ``[x, y)``, when the dense stretch began a line or two
     early: at an ATX heading within the first block that no entry line precedes, else
-    after the lines at its start that hold words of running text and do not read as
-    entries (the last sentence before the list). A line that is neither stays: it is more
-    likely an entry in an unusual form."""
+    after the lines at its start that do not read as entries and hold words of running
+    text or no year, cue or initial (the last sentence before the list). Any other line
+    stays: it is more likely an entry in an unusual form."""
     if x in md.list_heading_at or _headings(_LIST_HEADING, text, x, x + 1) or _headings(_MIXED_HEADING, text, x, x + 1):
         return x
     start, skipping = x, True
@@ -759,7 +759,11 @@ def _skip_leading_text(text: str, x: int, y: int, md: _Markdown) -> int:
             return ls
         if _entry_starts(text, ls, x) or not _reads_as_sentence(text, ls, le, x) and _entry_line(text, ls, le, x):
             break
-        if skipping and _PROSE_WORD_ANY_CASE.search(text, ls, le):
+        # Skipped: a line with words of running text, or with no sign of a citation at all.
+        if skipping and (
+            _PROSE_WORD_ANY_CASE.search(text, ls, le)
+            or not (_YEAR.search(text, ls, le) or _CUE.search(text, ls, le) or _INITIAL.search(text, ls, le))
+        ):
             start = le
         else:
             skipping = False
