@@ -29,18 +29,23 @@ This is a Python package for cleaning markdown documents, particularly academic 
 
 - **`src/markdowncleaner/markdowncleaner.py`**: Main `MarkdownCleaner` class and `CleanerOptions` dataclass. The `clean_markdown_string()` method applies cleaning operations in this order:
   1. Encoding fixes (ftfy)
-  2. Heuristic bibliographic line removal (scoring-based)
-  3. Multiple space reduction (always applied, outside fenced code)
-  4. Quote normalization
-  5. Short line removal
-  6. Bad line pattern removal
-  7. Section removal (References, Acknowledgements, etc.)
-  8. Duplicate headline removal
-  9. Text replacements (GLYPH fixes, etc.)
-  10. Footnote removal
-  11. Inline pattern removal
-  12. Line break crimping (rejoining PDF-broken lines)
-  13. Empty line contraction
+  2. Reference-list removal (`reference_lists.find_reference_spans`); first, because later steps delete the lines a list is recognised by
+  3. Heuristic bibliographic line removal (scoring-based)
+  4. Multiple space reduction (always applied, outside fenced code)
+  5. Quote normalization
+  6. Short line removal
+  7. Bad line pattern removal
+  8. Section removal (Acknowledgements, Funding, etc.)
+  9. Duplicate headline removal
+  10. Text replacements (GLYPH fixes, etc.)
+  11. Footnote removal
+  12. Inline pattern removal
+  13. Line break crimping (rejoining PDF-broken lines)
+  14. Empty line contraction
+
+- **`src/markdowncleaner/reference_lists.py`**: `find_reference_spans(text)` returns the character ranges of reference lists: the sections under list headings, joined with stretches found by their density of years and citation cues (ported from the zotero-mcp detector; its tests are `tests/test_reference_lists.py`, the Markdown-specific ones `tests/test_reference_spans.py`). Which headings name a list is decided there (`_LIST_NAMES`), not in the YAML
+
+- **`src/markdowncleaner/_markdown.py`**: `_fence_mask()` and `_heading_levels()`
 
 - **`src/markdowncleaner/config/loader.py`**: `CleaningPatterns` dataclass that loads regex patterns from YAML. Uses `get_default_patterns()` with caching.
 
