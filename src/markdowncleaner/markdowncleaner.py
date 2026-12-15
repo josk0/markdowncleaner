@@ -184,7 +184,7 @@ class MarkdownCleaner:
         """
         Remove reference lists (bibliographies): the sections under headings such as
         'References' or 'Works Cited', and stretches that read as a reference list
-        without such a heading. Endnotes are kept.
+        without such a heading. Endnotes are kept where they can be told from a list.
 
         Args:
             text: Input text to clean
@@ -197,7 +197,7 @@ class MarkdownCleaner:
         for start, end in find_reference_spans(text):
             pieces.append(text[at:start])
             # A list that started inside a line leaves a line break in its place
-            if start > 0 and text[start - 1] != '\n':
+            if start > 0 and text[start - 1] not in '\n\f':
                 pieces.append('\n')
             at = end
         pieces.append(text[at:])
