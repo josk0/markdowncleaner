@@ -456,18 +456,18 @@ class TestAuthorYearLineRule(unittest.TestCase):
             "The other option, and most influentially proposed by Ribeiro et al . (2016) in their approach, is to sample.",
             "Erasmus et al. (2020) use their account of interpretability to propose an alternative framework.",
             "The trial ended early. (2016) was a hard year for the lab and its funders.",
+            # a clean entry is left to the reference step
+            "Bokulich, A. (2011). How scientific models can explain. Synthese 180(1), 33-45.",
         ]:
             with self.subTest(line=line):
                 self.assertFalse(self._removed(line))
 
     def test_removes_entries_and_notes_that_cite(self):
         for line in [
-            "Bokulich, A. (2011). How scientific models can explain. Synthese 180(1), 33-45.",
             "- 15 Bokulich , A . (2011) . How scientific models can explain . Synthese 180 (1) , 33 - 45 .",
             "- 11 Hempel , C . G . &amp; Oppenheim , P. P. (1948) . Studies in the logic of explanation .",
-            "Salmon, W. C. (1984). Scientific explanation and the causal structure of the world.",
-            "Kaminski, M. E. (2019a). The right to explanation, explained. Berkeley Technology Law Journal.",
             "- 22 A related question is asked by Zednik , C . (2019) . Solving the black box problem.",
+            "- 9 Kaminski , M . E . (2019a) . The right to explanation, explained.",
         ]:
             with self.subTest(line=line):
                 self.assertTrue(self._removed(line))
