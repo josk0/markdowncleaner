@@ -451,14 +451,24 @@ class MarkdownCleaner:
                     if j < len(lines) and lines[j].strip() and not in_fence[j]:
                         next_line = lines[j].strip()
 
+                        # A word split by a hyphen goes on in lower case. Before a capital the
+                        # word was cut off (page break, figure) and the next line is other text.
+                        cut_off = current_line.endswith('-') and next_line[0].isupper()
+
                         # Check all conditions
                         if (next_line[0].isalpha() and  # Starts with letter
+                            not cut_off and
                             not _is_list_item(next_line) and  # Not a list item
                             '.' in next_line[6:]):  # Contains '.' at position 6 or later
 
-                            # Drop a soft hyphen; keep en and em dashes; after '...' add a space
+                            # Drop a soft hyphen, but keep the hyphen of a compound
+                            # ('state-of-the-' + 'art'); keep en and em dashes; after '...' add a space
                             if current_line.endswith('-'):
-                                current_line = current_line[:-1] + next_line
+                                last_word = current_line.split()[-1]
+                                if '-' in last_word[:-1]:
+                                    current_line = current_line + next_line
+                                else:
+                                    current_line = current_line[:-1] + next_line
                             elif ends_with_dash:
                                 current_line = current_line + next_line
                             else:  # ends with '...'

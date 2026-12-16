@@ -277,6 +277,24 @@ class TestMarkdownCleaner(unittest.TestCase):
         self.assertEqual(result.count("# setup"), 2)
         self.assertNotIn("## Title", result)
 
+    def test_crimp_keeps_the_hyphen_of_a_compound(self):
+        text = "This is a review of the state-of-the-\nart in explainable AI. It covers a decade."
+        self.assertIn("state-of-the-art in explainable AI.", self.cleaner._crimp_linebreaks(text))
+
+    def test_crimp_still_joins_a_split_word(self):
+        text = "They give a better expla-\nnation of the result. It covers a decade."
+        self.assertIn("a better explanation of the result.", self.cleaner._crimp_linebreaks(text))
+
+    def test_crimp_does_not_join_a_cut_word_to_a_capitalised_line(self):
+        text = "They can be construed as a starting point for scientific rea-\nThe Generic Genome Browser. For questions about the data see the site."
+        result = self.cleaner._crimp_linebreaks(text)
+        self.assertNotIn("reaThe", result)
+        self.assertIn("scientific rea-\nThe Generic Genome Browser.", result)
+
+    def test_crimp_joins_a_dash_before_a_capitalised_line(self):
+        text = "The result was clear \u2014\nThe committee had no doubt. It voted at once."
+        self.assertIn("clear \u2014The committee", self.cleaner._crimp_linebreaks(text))
+
     def test_crimp_linebreaks_joins_line_starting_with_hash_without_space(self):
         # A justified line that starts with '#tag' is text, not a heading, so it is joined.
         first = "#hashtag opens this justified line of body text that runs on long enough here"
