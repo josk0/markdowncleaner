@@ -552,6 +552,23 @@ def _is_notes(text: str, a: int, b: int) -> bool:
     return no_year / n >= NOTES_MIN_NO_YEAR or formula / n >= NOTES_MIN_FORMULA or opening / n >= NOTES_MIN_NOTE_OPENING
 
 
+_NUMBERED_LINE = re.compile(_LINE_START + r"[ \t]*(?:[-*+•][ \t]+)?\[?\^?\d{1,3}[\].):]", re.M)
+
+
+def _has_note_lines(text: str, a: int, b: int) -> bool:
+    """Whether a section too short to count its numbered entries, ``text[a:b]``, shows that
+    it holds notes: at least a fifth of its lines open as only notes do ("Ibid.", "See"),
+    and they are numbered or there are two of them. One "See also ..." line in an
+    unnumbered list does not make the list notes."""
+    if len(_numbered_entries(text[a:b])) >= 4:
+        return False
+    note_lines = len(_NOTE_LINE.findall(text, a, b))
+    lines = sum(1 for line in re.split(r"[\n\f]", text[a:b]) if line.strip())
+    return note_lines >= NOTES_MIN_NOTE_OPENING * lines > 0 and (
+        note_lines >= 2 or bool(_NUMBERED_LINE.search(text, a, b))
+    )
+
+
 def _segments(text: str, a: int, b: int) -> list[tuple[int, int]]:
     """Cut ``[a, b)`` at the list and notes headings inside it."""
     cuts = sorted(
@@ -692,7 +709,7 @@ def _heading_spans(text: str, md: _Markdown) -> list[tuple[int, int]]:
         if mixed and (
             _is_notes(text, a, b)
             or _reads_as_prose(text, a, b)
-            or (len(_numbered_entries(text[a:b])) < 4 and _NOTE_LINE.search(text, a, b))
+            or _has_note_lines(text, md.starts[i + 1] if i + 1 < n else b, b)
         ):
             i += 1  # kept; a list heading inside it still owns its part
         elif not exact and not any(

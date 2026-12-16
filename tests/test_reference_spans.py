@@ -188,6 +188,29 @@ class TestMixedHeadings:
         assert find_reference_spans(text) == []
 
 
+    @pytest.mark.parametrize("heading", ["## References and Notes", "## Notes and References"])
+    @pytest.mark.parametrize("n", [3, 6, 12])
+    @pytest.mark.parametrize("see", ["See also the online supplement at the journal site.", "See Miller (2019) for further sources."])
+    @pytest.mark.parametrize("where", ["first", "last"])
+    def test_one_see_line_does_not_make_an_unnumbered_list_notes(self, heading, n, see, where):
+        before, after = "# T\n\n" + body(3000) + "\n\n", "## Appendix\n\nMore text.\n"
+        rows = [see, entries(n)] if where == "first" else [entries(n), see]
+        assert kept(before + heading + "\n\n" + "\n\n".join(rows) + "\n\n" + after) == before + after
+
+    @pytest.mark.parametrize("heading", ["## References and Notes", "## Notes and References"])
+    @pytest.mark.parametrize(
+        "notes",
+        [
+            "1. Abbott, J. (2001). A title. Some Press, p. 4.\n\n2. Ibid., p. 9.",
+            "1. See Abbott, J. (2001), p. 4.\n\n2. Barker, M. (2003). Another title. Other Press.\n\n3. Carver, T. (2005). A third title.",
+            "See Abbott (2001, p. 4) for the argument.\n\nCf. Barker (2003), who denies it.\n\nCarver, T. (2005). A third title. Some Press.",
+        ],
+    )
+    def test_a_short_section_with_note_lines_is_kept(self, heading, notes):
+        text = "# T\n\n" + body(3000) + "\n\n" + heading + "\n\n" + notes + "\n\n## Appendix\n\nMore text.\n"
+        assert find_reference_spans(text) == []
+
+
 class TestStrayHeadings:
     """A running head or a DOI that the converter made a heading does not end a list."""
 
