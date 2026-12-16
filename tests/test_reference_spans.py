@@ -406,6 +406,28 @@ class TestHeadingsAfterAList:
         assert kept(text).endswith(section)
 
 
+class TestATitleBeforeAnUnheadedList:
+    """A short document: its title and a little text fall inside the dense stretch."""
+
+    @pytest.mark.parametrize("n", [150, 300, 600, 1200, 2500])
+    @pytest.mark.parametrize("heading", ["## Publications\n\n", "## Selected Work\n\n", ""])
+    def test_the_list_after_a_title_and_some_text_is_removed(self, n, heading):
+        intro = "# Jane Doe\n\n" + body(n) + "\n\n"
+        text = intro + heading + entries(60) + "\n"
+        assert kept(text).startswith(intro.rstrip("\n"))  # a blank line before the list may go with it
+        assert removed(text).count(MARK) >= 58
+
+    def test_the_same_without_a_title(self):
+        intro = body(150) + "\n\n"
+        text = intro + "## Publications\n\n" + entries(60) + "\n"
+        assert kept(text).startswith(intro.rstrip("\n")) and removed(text).count(MARK) >= 58
+
+    def test_two_headings_and_text_before_the_list(self):
+        intro = "# Jane Doe\n\n## Profile\n\n" + body(150) + "\n\n"
+        text = intro + "## Publications\n\n" + entries(60) + "\n"
+        assert kept(text).startswith(intro.rstrip("\n")) and removed(text).count(MARK) >= 58
+
+
 class TestLoneWordsInAList:
     """A converter can put a fragment of a title on a line of its own, between blank lines."""
 

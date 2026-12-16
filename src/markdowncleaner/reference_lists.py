@@ -780,25 +780,53 @@ def _entry_under_heading(text: str, ls: int, le: int, a: int, hi: int) -> bool:
     )
 
 
-def _skip_leading_text(text: str, x: int, y: int, md: _Markdown) -> int:
-    """The start of the list in ``[x, y)``, when the dense stretch began a line or two
-    early: at an ATX heading within the first block that no entry line precedes, else
-    after the lines at its start that do not read as entries and hold words of running
-    text or no year, cue or initial (the last sentence before the list). Any other line
-    stays: it is more likely an entry in an unusual form."""
-    if x in md.list_heading_at or _headings(_LIST_HEADING, text, x, x + 1) or _headings(_MIXED_HEADING, text, x, x + 1):
-        return x
-    start, skipping = x, True
-    k = bisect.bisect_right(md.starts, x) - 1
-    while k < len(md.lines) and md.starts[k] < min(y, x + STEP):
-        ls, le = max(md.starts[k], x), min(md.starts[k + 1], len(text))
+def _heads_the_list(text: str, k: int, x: int, y: int, md: _Markdown) -> bool:
+    """Whether the list goes on under the heading on line ``k - 1``: one of the first three
+    lines of text after it resumes the list, with no sentence and no heading before."""
+    seen = 0
+    while seen < 3 and k < len(md.lines) and md.starts[k] < y:
+        ls, le = md.starts[k], min(md.starts[k + 1], len(text))
         k += 1
-        if le - ls > _LONG_LINE:
-            break
         if not text[ls:le].strip():
             continue
         if ls in md.heading_at:
-            return ls
+            return False
+        seen += 1
+        if _resumes_list(text, ls, le, x, y):
+            return True
+        if _reads_as_sentence(text, ls, min(le, ls + _LONG_LINE), x):
+            return False
+    return False
+
+
+def _skip_leading_text(text: str, x: int, y: int, md: _Markdown) -> int:
+    """The start of the list in ``[x, y)``, when the dense stretch began a line or two
+    early: at an ATX heading within the first block that no entry line precedes and that
+    the list goes on under, else after the lines at its start that do not read as entries
+    and hold words of running text or no year, cue or initial (the last sentence before
+    the list). Any other line stays: it is more likely an entry in an unusual form.
+
+    A heading that the list does not go on under is a title with text of its own (a short
+    document's title and opening paragraph): it is skipped with that text, however long."""
+    if x in md.list_heading_at or _headings(_LIST_HEADING, text, x, x + 1) or _headings(_MIXED_HEADING, text, x, x + 1):
+        return x
+    start, skipping, under_title = x, True, False
+    k = bisect.bisect_right(md.starts, x) - 1
+    while k < len(md.lines) and md.starts[k] < y and (under_title or md.starts[k] < x + STEP):
+        ls, le = max(md.starts[k], x), min(md.starts[k + 1], len(text))
+        k += 1
+        if not text[ls:le].strip():
+            continue
+        if ls in md.heading_at:
+            if _heads_the_list(text, k, x, y, md):
+                return ls
+            start, skipping, under_title = le, True, True
+            continue
+        if le - ls > _LONG_LINE:
+            if under_title and skipping and _reads_as_prose(text, ls, le):
+                start = le
+                continue
+            break
         if _entry_starts(text, ls, x) or not _reads_as_sentence(text, ls, le, x) and _entry_line(text, ls, le, x):
             break
         # Skipped: a line with words of running text, or with no sign of a citation at all.
@@ -809,6 +837,8 @@ def _skip_leading_text(text: str, x: int, y: int, md: _Markdown) -> int:
             start = le
         else:
             skipping = False
+            if under_title:
+                break
     return start if start < y else x
 
 
