@@ -21,7 +21,14 @@ sections_to_remove:
   - |-
     Index\s?$
   - |-
+    References\s?\.?$
+  - |-
+    \s?\d{1,2}\.\s*References\s?$
+  - |-
+    Bibliography\s?
+  - |-
     ^\s?Notes\s?\:?\.?$
+  - Works Cited
   - Author Biographies
   - Author Biography
   - About the author
