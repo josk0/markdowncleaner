@@ -873,3 +873,126 @@ class TestPipeline:
         assert run(self.HEADED) == 0
         assert run(self.HEADED, "--keep-references") == 0  # the section patterns still remove it
         assert run(self.HEADED, "--keep-references", "--keep-sections") == 2
+
+
+class TestTextThatIsNoList:
+    """Text next to or like a list that is not references: it stays."""
+
+    def test_a_table_with_a_year_column_is_kept(self):
+        species = ["E. coli", "S. aureus", "P. aeruginosa", "K. pneumoniae", "C. difficile", "A. baumannii"]
+        rows = ["| Isolate | Species | Year | Source | Ward | MIC |", "|---|---|---|---|---|---|"] + [
+            f"| ST{i + 100} | {species[i % 6]} | {2005 + i % 15} | blood culture, adult patient | intensive care unit | {i % 8 + 1} |"
+            for i in range(60)
+        ]
+        text = "## Results\n\n" + body(1600) + "\n\nTable 1. Isolates.\n\n" + "\n".join(rows) + "\n\n" + body(1600, 2) + "\n"
+        assert find_reference_spans(text) == []
+
+    def test_a_table_of_studies_is_kept(self):
+        rows = ["| Study | Year | Journal | Design | N | Outcome |", "|---|---|---|---|---|---|"] + [
+            f"| Abbott et al. | {2010 + i % 3} | Journal of Health Economics | randomised controlled trial | {120 + i} | improved |"
+            for i in range(40)
+        ]
+        text = "## Results\n\n" + body(1600) + "\n\n" + "\n".join(rows) + "\n\n" + body(1600, 2) + "\n"
+        assert find_reference_spans(text) == []
+
+    def test_a_list_is_cut_at_a_table(self):
+        table = "| Year | Journal |\n|---|---|\n| 1990 | Journal of Applied Inquiry, 3, 100–120. |\n"
+        text = body(3000) + "\n\n" + entries(30, sep="\n") + "\n\n" + table + "\n" + body(800, 2) + "\n"
+        ((a, b),) = find_reference_spans(text)
+        assert text[a:b].count(MARK) >= 29 and b <= text.index("| Year")
+
+    def test_a_list_set_as_a_table_of_one_column_is_removed(self):
+        rows = "\n".join(f"| {author_year_entry(i)} |" for i in range(15, 30))
+        text = body(3000) + "\n\n" + entries(15) + "\n\n" + rows + "\n\n" + body(800, 2) + "\n"
+        assert removed(text).count(MARK) >= 28
+
+    def test_one_line_with_pipes_is_no_table(self):
+        text = body(3000) + "\n\n" + entries(15, sep="\n") + "\n| a stray | line |\n" + entries(15, 15, sep="\n") + "\n"
+        assert removed(text).count(MARK) >= 28
+
+    def test_a_list_under_a_reference_heading_set_as_a_table_is_removed(self):
+        rows = "\n".join(f"| [{i + 1}] | {author_year_entry(i)} |" for i in range(10))
+        text = "## Intro\n\n" + body(800) + "\n\n## References\n\n| | |\n|---|---|\n" + rows + "\n"
+        assert removed(text).count(MARK) == 10
+
+    @pytest.mark.parametrize("sep", ["\n\n", "\n"])
+    def test_an_author_note_after_an_unheaded_list_is_kept(self, sep):
+        rows = [
+            f"{SURNAMES[i % 16]}, John. A Study of Committees and Voting Rules, Volume {i}. "
+            f"Cambridge: Cambridge University Press, {1990 + i % 30}."
+            for i in range(25)
+        ]
+        note = (
+            "John Abbott is Professor of Politics at the University. He received his PhD in 1995. His book "
+            "Voting Rules was published by Cambridge University Press in 2010, and his articles appeared in the "
+            "Journal of Politics, 2012."
+        )
+        text = body(1600) + "\n\n" + sep.join(rows) + "\n\n" + note + "\n\n" + body(1600, 2) + "\n"
+        assert note in kept(text)
+        assert removed(text).count("Volume") >= 24
+
+    def test_fragments_of_entries_set_apart_go_with_the_list(self):
+        # A converter that sets every fragment apart with blank lines. (The last fragment
+        # of the last entry stays: a known limit.)
+        rows = "\n\n".join(
+            f"{SURNAMES[i % 16]}, J. K. ({1980 + i}). A study of decision making under constraint.\n\n"
+            f"Journal of Applied Inquiry, {10 + i}, {100 + i}–{120 + i}."
+            for i in range(30)
+        )
+        text = body(1600) + "\n\n" + rows + "\n\n" + body(1600, 2) + "\n"
+        assert "Journal of Applied Inquiry, 38" in removed(text) and removed(text).count("(19") >= 19
+
+    def test_running_text_under_a_heading_literatur_is_kept(self):
+        prose = (
+            "Die Literatur der Stadt war in jener Zeit reich an Werken, die von den Leuten gern gelesen "
+            "wurden und die man auch in den Schulen las. "
+        ) * 12
+        text = "## Kultur\n\n" + body(800) + "\n\n## Literatur\n\n" + prose + "\n\n## Musik\n\n" + body(800, 2) + "\n"
+        assert find_reference_spans(text) == []
+
+    def test_a_short_list_under_a_heading_literatur_is_removed(self):
+        text = "## Kultur\n\n" + body(800) + "\n\n## Literatur\n\n" + TWO + "## Musik\n\n" + body(800, 2) + "\n"
+        assert removed(text).count("Press.") == 2 and "Musik" in kept(text)
+
+    def test_german_entries_without_english_cues_under_literatur_are_removed(self):
+        rows = (
+            "Becker, Irene (1998), Vergleich und Bewertung alternativer Grundsicherungskonzepte, Frankfurt am Main\n\n"
+            "Hauser, Richard (1996), Ziele und Möglichkeiten einer Sozialen Grundsicherung, Baden-Baden\n\n"
+        )
+        text = "## Kultur\n\n" + body(800) + "\n\n## Literatur\n\n" + rows + "## Musik\n\n" + body(800, 2) + "\n"
+        assert "Becker" in removed(text) and "Hauser" in removed(text) and "Musik" in kept(text)
+
+    def test_a_last_entry_that_opens_with_a_surname_and_initial_is_removed(self):
+        rows = [f"{SURNAMES[i % 16]} J. {1980 + i}. Evidence on markets, part {i}. J. Econ. Perspect. {i + 1}:23–40" for i in range(40)]
+        rows.append("Yinger J. 1998. Evidence on discrimination in consumer markets, which was found. J. Econ. Perspect. 12:23–40.")
+        text = body(1600) + "\n\n## Literature Cited\n\n" + "\n".join(rows[:20]) + "\n\n" + "\n\n".join(rows[20:]) + "\n\n" + body(900, 2) + "\n"
+        assert "Yinger J. 1998" in removed(text)
+
+    @pytest.mark.parametrize(
+        "after",
+        [
+            "Über das Verfahren wurde lange beraten.\nÄhnlich sah es der Ausschuss.\n"
+            "Übrigens zeigte J. K. Abbott (S. 5), dass sich nichts geändert hat.\n",
+            "État des lieux du comité en hiver.\nÉgalement, la procédure fut examinée.\n"
+            "À ce propos, J. K. Abbott a montré (p. 5) que rien n'a changé.\n",
+        ],
+    )
+    def test_prose_lines_after_a_list_that_open_with_an_accented_capital_are_kept(self, after):
+        row = "Smith, J. A study (2001), 11–19.".ljust(49) + "\n"
+        text = "x" * 2999 + "\n" + row * 60 + after + "plain " * 100
+        assert after in kept(text)
+        assert removed(text).count("Smith, J.") == 60
+
+
+class TestARunningHeadThatNamesTheList:
+    @pytest.mark.parametrize("page_break", ["\f", "\n\n"])
+    def test_a_plain_line_references_on_every_page_does_not_cut_the_list(self, page_break):
+        pages = [entries(6, sep="\n"), entries(28, 6, sep="\n"), entries(6, 34, sep="\n")]
+        text = body(1600) + "\n\n" + (page_break).join("References\n\n" + p + "\n" for p in pages)
+        assert removed(text).count(MARK) == 40
+
+    def test_notes_before_a_plain_line_references_are_still_told_from_the_list(self):
+        text = body(1600) + "\n\n" + endnotes(40, heading=False).strip() + "\n\nReferences\n\n" + entries(30, sep="\n") + "\n"
+        assert removed(text).count(MARK) == 30
+        assert "References" not in kept(text)[-200:]
+        assert kept(text).count("\n") > 40

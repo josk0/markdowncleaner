@@ -81,11 +81,14 @@ _NUMBER = r"(?:(?:\d{1,2}(?:\.\d{1,2})*[.)]?|[IVXLC]{1,7}[.)]|[A-Z][.)])[ \t][*_
 _CLOSE = r"[*_ \t:.,]*(?:</u>[*_ \t:.,]*)?(?:[ \t]#+[ \t]*)?"
 # The names of a reference list, for this module. Section removal has its own patterns
 # (``sections_to_remove`` in the YAML).
-_LIST_NAMES = (
+_SURE_LIST_NAMES = (
     r"references|bibliography|reference list|list of references|references cited"
     r"|references and further reading|bibliography and further reading|(?:list of )?works cited"
-    r"|literature cited|literatur(?:verzeichnis)?"
+    r"|literature cited|literaturverzeichnis"
 ).replace(" ", r"[ \t]+")
+# "Literatur" also heads running text about literature: its section goes only when it
+# opens with an entry.
+_LIST_NAMES = _SURE_LIST_NAMES + r"|literatur"
 # Under a Markdown heading also a short phrase that ends in the word ("Selected References",
 # "Select Bibliography"), but not "Cross References", and not a phrase about references
 # ("How to Cite References"). On a plain line such a phrase is more often part of an entry
@@ -100,7 +103,8 @@ _NOTES_NAMES = r"notes|endnotes|anmerkungen"
 _ATX_LIST = _ATX + _OPEN + _NUMBER + r"(?:" + _LIST_NAMES + r"|" + _SHORT_LIST_NAME + r")" + _CLOSE
 _ATX_MIXED = _ATX + _OPEN + _NUMBER + r"(?:" + _MIXED_NAMES + r")" + _CLOSE
 _ATX_LIST_HEADING = re.compile(_ATX_LIST + r"\r?$", re.I)
-_ATX_EXACT_LIST_HEADING = re.compile(_ATX + _OPEN + _NUMBER + r"(?:" + _LIST_NAMES + r")" + _CLOSE + r"\r?$", re.I)
+_ATX_EXACT_LIST_HEADING = re.compile(_ATX + _OPEN + _NUMBER + r"(?:" + _SURE_LIST_NAMES + r")" + _CLOSE + r"\r?$", re.I)
+_ATX_LITERATUR_HEADING = re.compile(_ATX + _OPEN + _NUMBER + r"literatur" + _CLOSE + r"\r?$", re.I)
 _ATX_MIXED_HEADING = re.compile(_ATX_MIXED + r"\r?$", re.I)
 _ATX_NOTES_HEADING = re.compile(_ATX + _OPEN + _NUMBER + r"(?:notes|endnotes|anmerkungen)" + _CLOSE + r"\r?$", re.I)
 _LIST_HEADING = re.compile(
@@ -283,10 +287,11 @@ def _snap_start(text: str, a: int, c: _Counts, floor: int = 0) -> int:
     return nl.end() if nl else a
 
 
+_UPPER = "A-ZÀ-ÖØ-ÞĀĂĄĆČĎĐĒĚĘĞĢĪİĶŁĽŃŇŅŌŐŒŘŚŠŞȘŤȚŪŮŰŲŹŻŽ"
 # A line that looks like the heading of what follows a list: short, after a blank line or a
 # page break, with no closing full stop or comma ("Appendix", "## Chapter 2").
 _HEADING_LIKE = re.compile(
-    r"(?:(?<=\n\n)|(?<=\f)|(?<=\n\r\n))[ \t#*_]*[A-Z0-9](?:[^\n\f]{0,77}[^\s.,;:*_])?[ \t*_]*\r?(?:$|(?=\f))", re.M
+    rf"(?:(?<=\n\n)|(?<=\f)|(?<=\n\r\n))[ \t#*_]*[{_UPPER}0-9](?:[^\n\f]{{0,77}}[^\s.,;:*_])?[ \t*_]*\r?(?:$|(?=\f))", re.M
 )
 # Where a paragraph starts: after a blank line or a page break.
 _PARAGRAPH_BREAK = re.compile(r"\n[ \t\r]*\n|\f")
@@ -298,7 +303,6 @@ _RUN_GAP = 300  # most chars between two signs inside run-together entries
 _LINE_BREAK = re.compile(r"[\n\f]")
 # How an entry opens. A surname may carry particles ("de Waal", "van der Berg") and
 # letters beyond ASCII ("Östlund"); an author may be a full name or an organisation.
-_UPPER = "A-ZÀ-ÖØ-ÞĀĂĄĆČĎĐĒĚĘĞĢĪİĶŁĽŃŇŅŌŐŒŘŚŠŞȘŤȚŪŮŰŲŹŻŽ"
 _PARTICLES = r"(?:(?i:de|del|della|der|den|di|da|dos|du|la|le|ten|ter|van|von|zu|al|el|bin|ibn)[ \t]+){0,3}"
 _SURNAME = _PARTICLES + rf"[{_UPPER}][\w'’\u2010\u2011-]+"
 _ENTRY_START = re.compile(
@@ -326,7 +330,7 @@ _SURE_ENTRY_START = re.compile(
 # "Smith, J." at the start of a line, and a year set as entries set it: "(2001)." or ", 2018."
 _SURNAME_AND_INITIAL = re.compile(rf"[ \t]*(?:[-*+•][ \t]+)?{_SURNAME},\s+[{_UPPER}]\.")
 _YEAR_AS_IN_ENTRY = re.compile(r"\((?:1[89]|20)\d\d[a-z]?\)[.,:]|, (?:1[89]|20)\d\d[a-z]?\.")
-_SENTENCE_LINE = re.compile(r"[ \t]*[A-Z][^\n]*[.!?][\"”’)]?[ \t]*\r?\n?$")
+_SENTENCE_LINE = re.compile(rf"[ \t]*[{_UPPER}][^\n]*[.!?][\"”’)]?[ \t]*\r?\n?$")
 # A year as an entry carries it: "(2001)" or "..., 2018." (not "in 2020.").
 _ENTRY_YEAR = re.compile(r"\(\s?(?:1[89]|20)\d\d[a-z]?\s?\)|, (?:1[89]|20)\d\d[a-z]?\.")
 
@@ -358,6 +362,20 @@ def _entry_line(text: str, ls: int, le: int, a: int) -> bool:
     return bool(_ANY_YEAR.search(para))
 
 
+def _opens_a_prose_paragraph(text: str, ls: int, le: int, a: int) -> bool:
+    """Whether the line ``text[ls:le]`` starts a paragraph of running text: it follows a
+    blank line or a page break, does not open as entries do, and is a whole sentence with
+    a word of running text near its start ("John Abbott is Professor ..."). An author note
+    after a list names a publisher and a year as an entry does ("His book was published
+    by Cambridge University Press in 2010.")."""
+    return (
+        _after_break(text, ls)
+        and bool(_SENTENCE_LINE.match(text, ls, le))
+        and bool(_PROSE_WORD_ANY_CASE.search(text, ls, min(le, ls + 80)))
+        and not _entry_starts(text, ls, a)
+    )
+
+
 def _snap_end(text: str, a: int, b: int) -> int:
     """Move a stretch's end to the end of the list: the end of its last entry line.
 
@@ -378,7 +396,7 @@ def _snap_end(text: str, a: int, b: int) -> int:
         nle = _line_end(text, pos)
         if nle - pos > _LONG_LINE:
             break
-        if _entry_line(text, pos, nle, a):
+        if _entry_line(text, pos, nle, a) and not _opens_a_prose_paragraph(text, pos, nle, a):
             hi, gap = nle, 0
         elif text[pos:nle].strip():
             if _SENTENCE_LINE.match(text, pos, nle) and not _entry_starts(text, nle, a):
@@ -413,7 +431,11 @@ def _snap_end(text: str, a: int, b: int) -> int:
                 stop = text.find(". ", last - 1, eol.start() if eol else limit)
                 end = stop + 2 if stop != -1 else eol.end() if eol else min(b, le)
             break
-        if _entry_line(text, ls, le, a) and (_entry_starts(text, ls, a) or not _after_prose(text, lo, ls)):
+        if (
+            _entry_line(text, ls, le, a)
+            and (_entry_starts(text, ls, a) or not _after_prose(text, lo, ls))
+            and not _opens_a_prose_paragraph(text, ls, le, a)
+        ):
             end = le
             break
         le = ls
@@ -611,13 +633,23 @@ def _has_note_lines(text: str, a: int, b: int) -> bool:
 
 
 def _segments(text: str, a: int, b: int) -> list[tuple[int, int]]:
-    """Cut ``[a, b)`` at the list and notes headings inside it."""
-    cuts = sorted(
-        set(_headings(_LIST_HEADING, text, a + 1, b))
-        | set(_headings(_NOTES_HEADING, text, a + 1, b))
-        | set(_headings(_MIXED_HEADING, text, a + 1, b))
-    )
-    bounds = [a, *cuts, b]
+    """Cut ``[a, b)`` at the list and notes headings inside it.
+
+    A list heading that follows another with no notes heading between does not cut: it
+    is a running head ("References" at the top of each page of the list)."""
+    lists = set(_headings(_LIST_HEADING, text, a, b))
+    others = set(_headings(_NOTES_HEADING, text, a + 1, b)) | set(_headings(_MIXED_HEADING, text, a + 1, b))
+    bounds = [a]
+    in_list = a in lists
+    for cut in sorted((lists | others) - {a}):
+        if cut in others:
+            in_list = False
+        elif in_list:
+            continue
+        else:
+            in_list = True
+        bounds.append(cut)
+    bounds.append(b)
     return [(x, y) for x, y in zip(bounds, bounds[1:]) if y > x]
 
 
@@ -669,10 +701,14 @@ def _reads_as_prose(text: str, a: int, b: int, other_languages: bool = False) ->
 
 
 _NOT_A_BREAK = re.compile(r"[^\r\n\f]")
+# A row of a pipe table with two columns or more: "| a | b |", also the delimiter row
+# "|---|---|". A converter can set a page of a list as a table of one column; that is text.
+_TABLE_ROW = re.compile(r"[ \t]*\|[^|\n]*\|.*\|[ \t]*\r?$")
 
 
 class _Markdown:
-    """The lines of a text with their offsets, its ATX headings and its fenced code."""
+    """The lines of a text with their offsets, its ATX headings, and its fenced code and
+    table rows (``fenced``)."""
 
     def __init__(self, text: str) -> None:
         # Not splitlines(): offsets must add up. A page break ends a line, as in the patterns.
@@ -689,7 +725,14 @@ class _Markdown:
             for i, lv in enumerate(self.levels)
             if lv and (_ATX_LIST_HEADING.match(self.lines[i]) or _ATX_MIXED_HEADING.match(self.lines[i]))
         }
-        self.fenced = [(self.starts[i], self.starts[i + 1]) for i, f in enumerate(_fence_mask(self.lines)) if f]
+        # Rows of a table count as fenced code does: a table is no list, whatever years
+        # and names its cells hold. One row alone is no table.
+        masked = _fence_mask(self.lines)
+        rows = [bool(_TABLE_ROW.match(line)) and not f for line, f in zip(self.lines, masked)]
+        for i, row in enumerate(rows):
+            if row and ((i > 0 and rows[i - 1]) or (i + 1 < len(rows) and rows[i + 1])):
+                masked[i] = True
+        self.fenced = [(self.starts[i], self.starts[i + 1]) for i, f in enumerate(masked) if f]
         self.notes_heading_at = {
             self.starts[i] for i, lv in enumerate(self.levels) if lv and _ATX_NOTES_HEADING.match(self.lines[i])
         }
@@ -723,8 +766,8 @@ class _Markdown:
         return False
 
     def without_fenced(self, text: str) -> str:
-        """``text`` with the fenced lines blanked, offsets unchanged: what is in code is
-        no evidence of a list and holds no heading."""
+        """``text`` with the fenced lines and table rows blanked, offsets unchanged: what
+        is in code or in a table is no evidence of a list and holds no heading."""
         if not self.fenced:
             return text
         pieces, at = [], 0
@@ -767,7 +810,11 @@ def _heading_spans(text: str, md: _Markdown) -> list[tuple[int, int]]:
             or _has_note_lines(text, md.starts[i + 1] if i + 1 < n else b, b)
         ):
             i += 1  # kept; a list heading inside it still owns its part
-        elif not exact and not _entries_follow(text, md, i, j, a, b):
+        elif (
+            not exact
+            and not _entries_follow(text, md, i, j, a, b)
+            and not (_ATX_LITERATUR_HEADING.match(md.lines[i]) and _opens_with_an_entry(text, md, i, j, b))
+        ):
             i += 1  # "Checking References": a phrase that ends in the word, and no entry under it
         else:
             spans.append((a, b))
@@ -835,6 +882,17 @@ def _entries_follow(text: str, md: _Markdown, i: int, j: int, a: int, b: int) ->
             found += grade
             if grade == 2 or found >= 2:
                 return True
+    return False
+
+
+def _opens_with_an_entry(text: str, md: _Markdown, i: int, j: int, b: int) -> bool:
+    """Whether the first line of text under the heading on line ``i`` opens as an entry
+    does, in a form that leaves little doubt, and holds a year. Enough under "Literatur",
+    where entries carry none of the English cues ("Becker, Irene (1998), Vergleich ...")."""
+    for k in range(i + 1, min(j, i + 60)):
+        if md.lines[k].strip():
+            ls = md.starts[k]
+            return bool(_SURE_ENTRY_START.match(text, ls) and _YEAR.search(text, ls, min(b, md.starts[k + 1], ls + 300)))
     return False
 
 
