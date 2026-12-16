@@ -457,8 +457,11 @@ def _snap_end(text: str, a: int, b: int) -> int:
             prose_at = ls
         le = ls
     if end is None:
-        # No entry line found: the end stays, but not past running text that was met.
-        return min(b, n) if prose_at is None else prose_at
+        if prose_at is None:
+            return min(b, n)
+        # No entry line found: the end stays, but not past running text that was met, nor
+        # past a heading before it.
+        end = prose_at
     # A heading in the last block or past it starts what follows the list, unless the line
     # after it reads as an entry (then it was the wrapped first line of one).
     for m in _line_matches(_HEADING_LIKE, text, max(a, b - STEP), end):
@@ -655,17 +658,19 @@ def _segments(text: str, a: int, b: int) -> list[tuple[int, int]]:
 
     A list heading that follows another with no notes heading between does not cut: it
     is a running head ("References" at the top of each page of the list). It does cut
-    when the piece before it reads as notes by itself, so that what follows does not
-    make a list of them."""
+    when the piece before it or the piece after it reads as notes by itself, so that
+    the rest does not make a list of them."""
     lists = set(_headings(_LIST_HEADING, text, a, b))
     others = set(_headings(_NOTES_HEADING, text, a + 1, b)) | set(_headings(_MIXED_HEADING, text, a + 1, b))
     bounds = [a]
     in_list = a in lists
     last = a  # the heading before, also one that did not cut
-    for cut in sorted((lists | others) - {a}):
+    cuts = sorted((lists | others) - {a})
+    for n, cut in enumerate(cuts):
+        after = cuts[n + 1] if n + 1 < len(cuts) else b
         if cut in others:
             in_list = False
-        elif in_list and not _is_notes(text, last, cut):
+        elif in_list and not _is_notes(text, last, cut) and not _is_notes(text, cut, after):
             last = cut
             continue
         else:
@@ -1154,6 +1159,7 @@ def _density_spans(text: str, md: _Markdown | None = None) -> list[tuple[int, in
                 # statement is examined as the rest after a heading is.
                 i = bisect.bisect_left(stops, x)
                 strict, closing = rest > 0, False
+                x0 = x  # notes are judged from where the segment starts
                 if (
                     i < len(stops)
                     and stops[i] < min(x + STEP, y, b)
@@ -1186,16 +1192,16 @@ def _density_spans(text: str, md: _Markdown | None = None) -> list[tuple[int, in
                 # between, is notes too.
                 carried = (
                     0 <= notes_end
-                    and x - notes_end <= 2 * WINDOW
-                    and notes_last < (_entry_number_range(text[x:y]) or (0, 0))[0] <= notes_last + 10
-                    and not _headings(_LIST_HEADING, text, notes_end, x + STEP)
-                    and not _headings(_MIXED_HEADING, text, notes_end, x + STEP)
+                    and x0 - notes_end <= 2 * WINDOW
+                    and notes_last < (_entry_number_range(text[x0:y]) or (0, 0))[0] <= notes_last + 10
+                    and not _headings(_LIST_HEADING, text, notes_end, x0 + STEP)
+                    and not _headings(_MIXED_HEADING, text, notes_end, x0 + STEP)
                 )
-                notes = carried or _is_notes(text, x, y) or md.under_notes_heading(x, list_heads)
+                notes = carried or _is_notes(text, x0, y) or md.under_notes_heading(x0, list_heads)
                 # A short piece is too little to start a notes run on, but goes on with one.
-                if notes and not rest and (carried or y - x >= MIN_SPAN):
+                if notes and not rest and (carried or y - x0 >= MIN_SPAN):
                     notes_end = y
-                    notes_last = (_entry_number_range(text[x:y]) or (0, notes_last))[1]
+                    notes_last = (_entry_number_range(text[x0:y]) or (0, notes_last))[1]
                 # What is removed, [start, y_cut), is what must be long enough and read as a list.
                 kept_len = y_cut - start
                 if (

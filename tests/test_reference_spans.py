@@ -1254,3 +1254,26 @@ class TestWhatTheNewRulesMustNotDelete:
             find_reference_spans(unit * n)
             times.append(time.perf_counter() - start)
         assert times[1] < 12 * times[0] + 0.5
+
+    def test_a_heading_before_running_text_at_the_end_still_ends_the_stretch(self):
+        padding = (
+            "Annual totals: 2010 2011 2012 2013 2014 2015 recorded\n\n"
+            "Installment bands 12–14. 15–17. 18–20. 21–23.\n\n"
+        ) * 24
+        tail = "Editorial addendum\nRecords follow\n\nThe report was issued by Cambridge University Press in 2020.\n"
+        assert kept(padding + tail).endswith(tail)
+
+    def test_notes_on_the_page_after_a_running_head_are_kept(self):
+        notes = "".join(
+            f"{i}. See the clerk's comments on the 2020 housing awards, especially the handwritten objections "
+            "to the totals at pp. 12–14.\n"
+            for i in range(1, 21)
+        )
+        text = "References\n" + self.numbered(32) + "\n\nReferences\n" + notes
+        assert notes in kept(text) and removed(text).count("Voting rules") == 32
+
+    def test_notes_before_a_closing_heading_still_count(self):
+        prefix = "".join(f"[^{label}]: See the 2020 figures at pp. 12–14.\n" for label in "abcd")
+        first = prefix + "\n## Funding\n" + self.numbered(32) + "\n"
+        text = first + "\n" * (4500 - len(first)) + self.numbered(32, first=33) + "\n"
+        assert find_reference_spans(text) == []
