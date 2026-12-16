@@ -143,37 +143,48 @@ bad_inline_patterns:
 # Lines matching these patterns are removed entirely (regex, case-insensitive)
 # ============================================================
 bad_lines_patterns:
+  # A line here is often a whole paragraph. A rule for a mark that also occurs in running text
+  # (a URL, an email address, ©, 'Published in') is limited to lines of up to 250 characters
+  # by the frame ^(?=.{0,250}$).*(?:...), so that it removes a line of boilerplate and not
+  # the paragraph that mentions the mark.
   # --- Copyright & Legal ---
   - |-
     (?m)^.*?\b[Aa]ll [Rr]ights [Rr]eserved\..*?$|.*?\b[Aa]ll [Rr]ights [Rr]eserved\.$
   - All rights reserved
   - |-
-    Copyright \d{4} by
+    ^(?=.{0,250}$).*(?:Copyright \d{4} by)
   - |-
-    \bc \d{4}\b
-  - ©
-  - ®
-  - ™
+    ^(?=.{0,250}$).*(?:\bc \d{4}\b)
+  - |-
+    ^(?=.{0,250}$).*(?:©)
+  - |-
+    ^(?=.{0,250}$).*(?:®)
+  - |-
+    ^(?=.{0,250}$).*(?:™)
 
   # --- Identifiers (DOI, ISBN, ISSN, etc.) ---
   - |-
-    doi:
+    ^(?=.{0,250}$).*(?:doi:)
   - |-
-    10\.\d{4,9}/[-._;()/:\w]+
-  - Digital Object Identifier
-  - ISSN
-  - ISBN
+    ^(?=.{0,250}$).*(?:10\.\d{4,9}/[-._;()/:\w]+)
   - |-
-    arxiv:
-  - JSTOR
+    ^(?=.{0,250}$).*(?:Digital Object Identifier)
+  - |-
+    ^(?=.{0,250}$).*(?:ISSN)
+  - |-
+    ^(?=.{0,250}$).*(?:ISBN)
+  - |-
+    ^(?=.{0,250}$).*(?:arxiv:)
+  - |-
+    ^(?=.{0,250}$).*(?:JSTOR)
 
   # --- URLs & Email ---
   - |-
-    https?://?[^\s]+
+    ^(?=.{0,250}$).*(?:https?://?[^\s]+)
   - |-
-    [A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}
+    ^(?=.{0,250}$).*(?:[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})
   - |-
-    \{\s*[\w,\s]+\s*\}\s*@\s*[A-Za-z0-9.-]+\.[A-Za-z]{2,}
+    ^(?=.{0,250}$).*(?:\{\s*[\w,\s]+\s*\}\s*@\s*[A-Za-z0-9.-]+\.[A-Za-z]{2,})
 
   # --- Publication Metadata ---
   - |-
@@ -181,16 +192,18 @@ bad_lines_patterns:
   - |-
     ^\(Received
   - |-
-    Received.*?(\d{4}).*?(accepted|Accepted).*
+    ^(?=.{0,250}$).*(?:Received.*?(\d{4}).*?(accepted|Accepted).*)
   - |-
-    Accepted:
+    ^(?=.{0,250}$).*(?:Accepted:)
   - |-
     Published online:
   - |-
     Print Publication Date:
   - ^First published
-  - Published in
-  - Published online
+  - |-
+    ^(?=.{0,250}$).*(?:Published in)
+  - |-
+    ^(?=.{0,250}$).*(?:Published online)
   - ^Published by
 
   # --- Academic Roles & Affiliations ---
@@ -231,8 +244,10 @@ bad_lines_patterns:
     ^\\\(\^\{?(\d+)\}?\\\)
   - |-
     ^\\bibitem\{[^\s}]+\}
-  - †
-  - ‡
+  - |-
+    ^(?=.{0,250}$).*(?:†)
+  - |-
+    ^(?=.{0,250}$).*(?:‡)
 
   # --- Legal Citations & Footnotes ---
   - ^\d+.*\b[Ii]bid\b
@@ -314,6 +329,10 @@ bad_lines_patterns:
   - ^\*{0,2} ?[Aa]uthor contributions
 
   # --- Download & Access Notices ---
+  - JSTOR is a not-for-profit service
+  - This PDF version was distributed by request
+  - Permission to make digital or hard copies
+  - To contact the author, please write to
   - |-
     This article was downloaded by:
   - This content downloaded from
@@ -324,7 +343,7 @@ bad_lines_patterns:
 
   # --- US Address Patterns ---
   - |-
-    , [A-Z]{2} \d{5}(?:-\d{4})?,
+    ^(?=.{0,250}$).*(?:, [A-Z]{2} \d{5}(?:-\d{4})?,)
 
   # --- Heading Artifacts ---
   # A stray ID that the converter set as a heading; the text under it stays.

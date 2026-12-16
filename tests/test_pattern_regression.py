@@ -505,6 +505,64 @@ class TestNumberedLineWithYearRule(unittest.TestCase):
                 self.assertTrue(self._removed(line))
 
 
+class TestMarkerRulesLengthLimit(unittest.TestCase):
+    """A URL, an email address or a mark like (c) removes a short line, not a paragraph."""
+
+    PROSE = ("In this section, we present simulated user experiments to evaluate the utility of "
+             "explanations in trust-related tasks. In particular, we address the following questions "
+             "about the classifiers and whether a reader can come to trust a single prediction. ")
+
+    def setUp(self):
+        self.cleaner = MarkdownCleaner()
+
+    def _removed(self, line):
+        return self.cleaner._remove_whole_lines(line, self.cleaner.patterns.bad_lines_patterns) == ""
+
+    def test_keeps_a_paragraph_that_contains_a_marker(self):
+        for tail in [
+            "Code and data are available at https://github.com/marcotcr/lime-experiments.",
+            "Questions may be sent to the first author at jane.doe@example.org at any time.",
+            "The results were first published in a technical report of the institute.",
+            "The data come from JSTOR and from the archive of the society.",
+            "The ISSN and the ISBN of each item were recorded by hand.",
+            "The symbol † marks the items that were added later.",
+            "The symbol ‡ marks the items that were removed later.",
+            "The identifier 10.1093/bjps/axx012 was recorded for each item, see doi: above.",
+            "The mark © appears on every page, as do ® and ™ in the product names.",
+            "The office is at 770 Broadway, New York, NY 10003, where the interviews took place.",
+            "The manuscript was received in May 2018 and accepted in September 2018.",
+        ]:
+            with self.subTest(tail=tail):
+                self.assertGreater(len(self.PROSE + tail), 250)
+                self.assertFalse(self._removed(self.PROSE + tail))
+
+    def test_still_removes_short_boilerplate_lines(self):
+        for line in [
+            "Code is available at https://github.com/marcotcr/lime-experiments.",
+            "Contact: jane.doe@example.org",
+            "First published in Great Britain in 1956 by Routledge",
+            "Your use of the JSTOR archive indicates your acceptance of the Terms",
+            "ISSN 1234-5678", "ISBN 978-0-19-880525-1", "Jane Doe† and John Roe‡",
+            "© 2020 The Authors", "doi: 10.1093/bjps/axx012",
+            "*Present address: Facebook AI Research, 770 Broadway, New York, NY 10003, USA.",
+            "Received August 5, 2018, accepted September 4, 2018, date of publication September 17, 2018.",
+            "Published online: 3 May 2020", "Accepted: 4 June 2020", "Copyright 2020 by the authors",
+        ]:
+            with self.subTest(line=line):
+                self.assertTrue(self._removed(line))
+
+    def test_removes_long_notices_by_their_phrase(self):
+        pad = " and so on" * 30
+        for line in [
+            "JSTOR is a not-for-profit service that helps scholars, researchers, and students discover" + pad,
+            "Notice : This PDF version was distributed by request to members of the Friends of the SEP Society" + pad,
+            "Permission to make digital or hard copies of all or part of this work for personal use" + pad,
+            "†To contact the author, please write to: Department of Economics, University of Amsterdam" + pad,
+        ]:
+            with self.subTest(line=line[:40]):
+                self.assertTrue(self._removed(line))
+
+
 class TestBadInlinePatterns(unittest.TestCase):
     """Tests for bad_inline_patterns - patterns removed from within lines."""
 
