@@ -748,6 +748,48 @@ class TestBadInlinePatterns(unittest.TestCase):
         self.assertNotIn("\\footnote", result)
 
 
+class TestFootnoteMarkerAbbreviations(unittest.TestCase):
+    """A number after an abbreviation is not a footnote marker."""
+
+    def setUp(self):
+        options = CleanerOptions()
+        options.remove_short_lines = False
+        options.remove_whole_lines = False
+        options.remove_within_lines = False
+        options.crimp_linebreaks = False
+        options.remove_references_heuristically = False
+        self.cleaner = MarkdownCleaner(options=options)
+
+    def test_keeps_numbers_after_abbreviations(self):
+        for text in [
+            "In Sect. 2 I discuss why the relational view matters.",
+            "They are clustered in even and equal number (e.g. 4 He, 8 Be, 12 C).",
+            "The estimate was low, i.e. 5 Years after the first publication it doubled.",
+            "As shown in Chap. 3 The argument fails.", "See Chaps. 2 And 3 of the book.",
+            "The values in Tab. 4 Are given in percent.", "Compare Figs. 2 And 3 here.",
+            "This follows from Eqs. 4 And 5 above.", "As in Refs. 12 And 14 above.",
+            "See Sects. 3 And 4 below.", "Listed as Nos. 12 And 13 there.",
+            "I will also suggest (see n. 5 Below) that the framework fails.",
+            "This is argued elsewhere (cf. 12 Above).", "Smith vs. 3 Others was heard.",
+            "See Sect.2 I discuss it there.", "As in Chap.3 The argument fails.",
+            "It is described in Sect. 4",
+        ]:
+            with self.subTest(text=text):
+                self.assertEqual(self.cleaner.clean_markdown_string(text), text)
+
+    def test_still_removes_markers(self):
+        for text, expected in [
+            ("The effect was significant. 12 Further tests confirmed it.", "The effect was significant. Further tests confirmed it."),
+            ("The effect was significant.12 Further tests confirmed it.", "The effect was significant. Further tests confirmed it."),
+            ("An attempt is made by Ribeiro et al. 23 In this work, the authors explain.", "An attempt is made by Ribeiro et al. In this work, the authors explain."),
+            ("This was the direct effect. 4 The rest follows.", "This was the direct effect. The rest follows."),
+            ("They did not select. 7 Then they stopped.", "They did not select. Then they stopped."),
+        ]:
+            with self.subTest(text=text):
+                # the marker is replaced by '. ', which can leave two spaces
+                self.assertEqual(" ".join(self.cleaner.clean_markdown_string(text).split()), expected)
+
+
 class TestEllipsisAtEndOfText(unittest.TestCase):
     def test_keeps_an_ellipsis_at_the_end_of_the_text(self):
         options = CleanerOptions()

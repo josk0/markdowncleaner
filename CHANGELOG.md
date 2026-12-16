@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Line crimping no longer fuses a cut-off word with the next line.** A line ending in a hyphen was joined to the next line whatever followed, so a word cut by a page break ran into a caption or running head (`rea-` + `The Generic Genome Browser` gave `reaThe Generic ...`). A hyphenated line is now joined only when the next line starts in lower case. A compound broken at one of its hyphens keeps it: `state-of-the-` + `art` gives `state-of-the-art`
 - An ellipsis at the very end of the text is kept. The inline rule `\.\.\.$` only ever matched there
 - **Code is left alone by the inline steps.** Character replacements, footnote markers and inline patterns ran over fenced code blocks and inline code spans: `scores[12]` lost its index as a citation marker, `n.5` its digit as a footnote number, and `plot(table)` its argument as a cross-reference. Fenced code and code between backticks now come through unchanged, as in the other steps
+- A number after `Sect.`, `Chap.`, `Tab.`, `n.`, `cf.`, `vs.`, `e.g.` or `i.e.` (and the plurals `Figs.`, `Eqs.`, `Refs.`, `Nos.`) is not taken for a footnote marker: `In Sect. 2 I discuss` keeps its number
 - `Author's Note` and `Licence` headings are removed like `Authors' Note` and `License`
 - The GLYPH replacements also cover codes with one bracket escaped (`GLYPH&lt;28>`) and the plain `GLYPH<133>`
 
