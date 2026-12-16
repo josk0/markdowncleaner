@@ -310,6 +310,28 @@ class TestHeadingsAfterAList:
         assert kept(text).endswith(section)
 
 
+class TestLoneWordsInAList:
+    """A converter can put a fragment of a title on a line of its own, between blank lines."""
+
+    @pytest.mark.parametrize("word", ["Methodology", "Results", "Discussion", "Index"])
+    @pytest.mark.parametrize("rest", [", 10(3): 200–211.", "and Theory, 4: 12–30.", ": A Reader, Oxford: Some Press."])
+    def test_a_title_fragment_that_reads_as_a_section_name_does_not_end_the_list(self, word, rest):
+        rows = entries(15) + f"\n\n{word}\n\n{rest}\n\n" + entries(15, 15)
+        text = "# T\n\n" + body(3000) + "\n\n" + rows + "\n"
+        assert removed(text).count(MARK) >= 28
+
+    @pytest.mark.parametrize("word", ["Methodology", "Appendix"])
+    def test_the_same_word_before_running_text_ends_it(self, word):
+        after = body(2500, 3)
+        text = "# T\n\n" + body(3000) + "\n\n" + entries(30) + f"\n\n{word}\n\n" + after + "\n"
+        assert after in kept(text) and removed(text).count(MARK) >= 28
+
+    def test_a_plain_stop_before_a_short_table_of_figures_still_ends_it(self):
+        table = "\n".join(f"| Wave {i} | 201{i} | {40 + i} | {0.1 * i:.1f} |" for i in range(1, 6))
+        text = "# T\n\n" + body(3000) + "\n\n" + entries(30) + "\n\nAppendix\n\n" + table + "\n"
+        assert table in kept(text)
+
+
 class TestDensityInMarkdown:
     @pytest.mark.parametrize("bullet", ["", "- ", "* "])
     def test_an_unheaded_list_is_removed(self, bullet):

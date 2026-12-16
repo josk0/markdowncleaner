@@ -816,6 +816,21 @@ def _cut_at_headings(text: str, x: int, y: int, md: _Markdown) -> int:
     return y
 
 
+_CONTINUES = re.compile(r"\s*(?:[,;:.)\]]|[a-z])")
+
+
+def _list_goes_on(text: str, pos: int) -> bool:
+    """Whether the line that ends at ``pos`` is a fragment of an entry, not a heading: the
+    next line continues an entry (", 10(3): 200–"), and what follows still reads as a
+    reference list, with years as often as in one and not as running text."""
+    end = min(len(text), pos + WINDOW)
+    return (
+        bool(_CONTINUES.match(text, pos))
+        and sum(1 for _ in _YEAR.finditer(text, pos, end)) >= MIN_FLAGGED
+        and not _reads_as_prose(text, pos, end)
+    )
+
+
 def _density_spans(text: str, md: _Markdown | None = None) -> list[tuple[int, int]]:
     """The stretches of ``text`` that read as a reference list by their density of years
     and citation cues, sorted and disjoint.
@@ -833,6 +848,8 @@ def _density_spans(text: str, md: _Markdown | None = None) -> list[tuple[int, in
     # A recognised section heading other than a list heading (Appendix, a new chapter) ends
     # a list. A plain line is one only when it stands apart from the lines before it: a
     # lone word inside a list ("introduction" in an entry split one word per line) is not.
+    # Nor is one that the rest of its entry follows: a converter that sets every fragment
+    # apart with blank lines leaves a word of a title ("Methodology") standing as a heading would.
     stops = sorted(
         pos
         for pos in (m.start() for m in _STOP_HEADING.finditer(text))
@@ -840,6 +857,7 @@ def _density_spans(text: str, md: _Markdown | None = None) -> list[tuple[int, in
         or (
             _stands_as_heading(text, pos)
             and (_after_break(text, pos) or not _entry_starts(text, _line_end(text, pos), max(0, pos - WINDOW)))
+            and not _list_goes_on(text, _line_end(text, pos))
         )
     )
     list_heads = sorted(m.start() for p in (_LIST_HEADING, _MIXED_HEADING) for m in p.finditer(text))
