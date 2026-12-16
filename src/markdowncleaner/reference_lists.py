@@ -143,6 +143,14 @@ _STOP_HEADING = re.compile(
     r")" + _LINE_END,
     re.I | re.M,
 )
+# The stop headings of a short closing statement. A list without a heading often follows
+# one directly, so a dense stretch that starts at one is examined after it.
+_CLOSING_STOP = re.compile(
+    r"(?:[ \t]*#{1,6}[ \t])?" + _OPEN + _NUMBER + r"(?:conclusions?|acknowledge?ments?|funding"
+    r"|conflicts?[ \t]+of[ \t]+interest|data[ \t]+availability(?:[ \t]+statement)?|author[ \t]+contributions)"
+    + _CLOSE + r"\r?[\n\f]?$",
+    re.I,
+)
 # An entry number at a line start or after whitespace: 1.  1)  [1]  [^1]:  or a bare 1, before a
 # capital (any script) or a note's lower-case opening (vgl., ebd., cf., ibid., id., see).
 _ENTRY_MARK = re.compile(
@@ -1119,14 +1127,23 @@ def _density_spans(text: str, md: _Markdown | None = None) -> list[tuple[int, in
             # heading that cites in every sentence, or a bibliographic essay, does not.
             # (A few times only: every round reads the rest of the segment.)
             for rest in range(_MAX_RESTS + 1):
-                # A stop where the stretch starts leaves nothing of it.
+                # A stop where the stretch starts leaves nothing of it, unless it heads a
+                # closing statement (funding, data availability): then what follows the
+                # statement is examined as the rest after a heading is.
                 i = bisect.bisect_left(stops, x)
+                strict = rest > 0
+                if (
+                    i < len(stops)
+                    and stops[i] < min(x + STEP, y, b)
+                    and _CLOSING_STOP.match(text, stops[i], _line_end(text, stops[i]))
+                ):
+                    x, i, strict = stops[i], i + 1, True
                 y_cut = min(y, b, stops[i] if i < len(stops) else y)
                 # Paragraphs of running text before the list stay. What follows them must then
                 # show entries: lines that cite without the words of running text do not.
                 after_prose = _skip_leading_prose(text, x, y_cut, md)
                 start = _skip_leading_text(text, after_prose, y_cut, md)
-                if rest and start == x:
+                if strict and start == x:
                     # The heading that ended the list stays, also when entries follow it.
                     start = min(md.starts[bisect.bisect_right(md.starts, x)], y_cut)
                 # Clipped at fenced code first: what follows the code does not show that a
@@ -1160,7 +1177,7 @@ def _density_spans(text: str, md: _Markdown | None = None) -> list[tuple[int, in
                     and (kept_len >= MIN_SPAN - STEP or (kept_len >= MIN_SPAN // 2 and _has_entries(text, start, y_cut)))
                     and not notes
                     and (after_prose == x or _has_entries(text, start, y_cut))
-                    and (not rest or (_entry_starts(text, start, x, y_cut) and _shows_entries(text, start, y_cut)))
+                    and (not strict or (_entry_starts(text, start, x, y_cut) and _shows_entries(text, start, y_cut)))
                     and not _reads_as_prose(text, start, y_cut, other_languages=not _shows_entries(text, start, y_cut))
                 ):
                     if spans and spans[-1][1] == start:

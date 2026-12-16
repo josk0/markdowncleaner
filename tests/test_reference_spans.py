@@ -1099,3 +1099,43 @@ class TestTheRestOfAListAfterAHeadingThatEndsIt:
             find_reference_spans(unit * n)
             times.append(time.perf_counter() - start)
         assert times[1] < 12 * times[0] + 0.5
+
+
+class TestAClosingStatementBeforeAnUnheadedList:
+    """A short closing section (funding, data availability) right before a list without a
+    heading: the statement stays and the list goes, wherever the dense stretch starts."""
+
+    @pytest.mark.parametrize(
+        "heading, statement",
+        [
+            ("## Conclusion", "We conclude that committees matter."),
+            ("## Data availability", "Data are available from the authors on request."),
+            ("## Conflict of interest", "The authors declare none."),
+            ("## Author contributions", "Both authors wrote the paper."),
+            ("Funding", "This work was supported by the Foundation."),
+            ("**Acknowledgements**", "We thank the members of the committee for their time."),
+        ],
+    )
+    def test_the_statement_stays_and_the_list_goes_at_every_offset(self, heading, statement):
+        for pad in range(0, 250, 10):
+            text = "## Intro\n\n" + body(1600) + "x" * pad + "\n\n" + heading + "\n\n" + statement + "\n\n" + entries(40) + "\n"
+            assert removed(text).count(MARK) >= 38, pad
+            assert heading + "\n\n" + statement in kept(text), pad
+
+    def test_a_statement_that_cites_stays(self):
+        statement = "This work was supported by the Foundation (2019) and by J. K. Abbott, whom we thank, under grant 12."
+        for pad in range(0, 250, 10):
+            text = "## Intro\n\n" + body(1600) + "x" * pad + "\n\n## Funding\n\n" + statement + "\n\n" + entries(40) + "\n"
+            assert statement in kept(text), pad
+
+    def test_citing_prose_under_a_closing_heading_is_kept(self):
+        for pad in range(0, 250, 50):
+            section = "## Conclusion\n\n" + citing_prose(40) + "\n"
+            text = "## Intro\n\n" + body(1600) + "x" * pad + "\n\n" + section
+            assert section in kept(text), pad
+
+    def test_dated_rows_under_an_appendix_heading_are_kept(self):
+        rows = "\n".join(f"{SURNAMES[i % 16]}, J. K. ({1980 + i}). Vote in the Journal of Applied Inquiry, {i}, 3–9." for i in range(40))
+        for pad in range(0, 250, 50):
+            text = "## Intro\n\n" + body(1600) + "x" * pad + "\n\n## Appendix B\n\n" + rows + "\n"
+            assert find_reference_spans(text) == [], pad
