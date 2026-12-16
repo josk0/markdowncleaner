@@ -473,6 +473,38 @@ class TestAuthorYearLineRule(unittest.TestCase):
                 self.assertTrue(self._removed(line))
 
 
+class TestNumberedLineWithYearRule(unittest.TestCase):
+    """A numbered line goes for its year only when the year follows a number, as in a legal citation."""
+
+    def setUp(self):
+        self.cleaner = MarkdownCleaner()
+
+    def _removed(self, line):
+        return self.cleaner._remove_whole_lines(line, self.cleaner.patterns.bad_lines_patterns) == ""
+
+    def test_keeps_numbered_paragraphs_that_mention_a_year(self):
+        for line in [
+            "4. Operationalism and Conventionalism Above we saw that mathematical theories of measurement are primarily concerned with scales, as Stevens (1946) argued.",
+            "1. Introduction. Although phenomena are investigated by using observed data, Bogen and Woodward (1988) hold that they are not observed.",
+            "3.2.1 Linear Models in Continuous Spaces. Linear models are designed to give a single measure, following Ribeiro (2016) and others.",
+            "1 readers who have followed Berkeley up to this may throw up their hands, as Moore (1903) did.",
+            "16 Discussions using this example appear in, among other places, de Regt and Dieks (2005) and Mizrahi (2012).",
+        ]:
+            with self.subTest(line=line):
+                self.assertFalse(self._removed(line))
+
+    def test_removes_footnotes_with_a_legal_citation(self):
+        for line in [
+            "92. PRISCILLA M. REGAN, LEGISLATING PRIVACY: TECHNOLOGY, SOCIAL VALUES, AND PUBLIC POLICY 101 (1995).",
+            "91. Fair Credit Reporting Act, Pub. L. No. 91-508, 84 Stat. 1127 (1970) (codified as amended).",
+            "220. Tom R. Tyler, What Is Procedural Justice?, 22 LAW & SOC'Y REV. 103, 104 (1988).",
+            "86. 15 U.S.C. §§ 1681-1681x (2012).",
+            "87. 15 U.S.C. §§ 1691-1691f(2012).",
+        ]:
+            with self.subTest(line=line):
+                self.assertTrue(self._removed(line))
+
+
 class TestBadInlinePatterns(unittest.TestCase):
     """Tests for bad_inline_patterns - patterns removed from within lines."""
 

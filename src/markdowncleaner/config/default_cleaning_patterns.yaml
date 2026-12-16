@@ -242,8 +242,10 @@ bad_lines_patterns:
     ^\-\s?\d{1,3}\s?.\s?([Ss]ee|[Nn]ote)
   - |-
     ^\d{1,3}.*supra note
+  # The year after a number, as in a reporter or page citation: '435-37 (2017)', '1681x (2012)'.
+  # A numbered paragraph that cites 'Stevens (1946)' stays.
   - |-
-    ^\d{1,3}.*\(\d{4}\)
+    ^\d{1,3}\b.*\d\w?\s?\(\d{4}\)
   - |-
     ^\d{1,3}.*cf
   - |-
