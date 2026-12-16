@@ -9,6 +9,7 @@ from markdowncleaner.config.loader import get_default_patterns, CleaningPatterns
 from markdowncleaner.reference_lists import find_reference_spans
 from markdowncleaner._markdown import (  # noqa: F401  (re-exported)
     _ATX_HEADING_REGEX, _ATX_CLOSING_REGEX, _CODE_FENCE_REGEX, _fence_mask, _heading_levels,
+    _mask_code, _unmask_code,
 )
 
 _logger = logging.getLogger(__name__)
@@ -171,6 +172,10 @@ class MarkdownCleaner:
         if self.options.remove_duplicate_headlines:
             content = self._remove_duplicate_headlines(content, self.options.remove_duplicate_headlines_threshold)
 
+        # The three inline steps leave code alone: fenced blocks and inline code spans
+        # are set aside and put back afterwards.
+        content, code_pieces, code_pattern = _mask_code(content)
+
         # Replace strings for string
         if self.options.replace_within_lines:
             for k, v in self.patterns.replacements.items():
@@ -183,6 +188,8 @@ class MarkdownCleaner:
         # Remove remaining unwanted inline patterns (some may have been replaced by replacements)
         if self.options.remove_within_lines:
             content = self._replace_within_lines(content, self.patterns.bad_inline_patterns, '')
+
+        content = _unmask_code(content, code_pieces, code_pattern)
 
         # Clean up formatting
         if self.options.crimp_linebreaks:

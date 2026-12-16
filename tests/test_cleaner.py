@@ -334,6 +334,58 @@ class TestMarkdownCleaner(unittest.TestCase):
             self.assertNotIn("# References", content)
 
 
+class TestInlineStepsLeaveCodeAlone(unittest.TestCase):
+    """Replacements, footnote markers and inline patterns do not touch code."""
+
+    PROSE = "The scores are computed as follows, and the listing shows the whole procedure in a few lines"
+
+    def setUp(self):
+        options = CleanerOptions()
+        options.remove_short_lines = False
+        self.cleaner = MarkdownCleaner(options=options)
+
+    def test_fenced_code_is_unchanged(self):
+        code = ("```python\n"
+                "total = scores[0] + scores[12]      # (see the paper)\n"
+                "ratio = total / n.5\n"
+                "if a &amp;&amp; b: plot(table)        # (Table 2)\n"
+                "label = 'GLYPH<28>'\n"
+                "```")
+        text = f"# Method\n\n{self.PROSE} [12].\n\n{code}\n\n{self.PROSE} (see Table 2).\n"
+        result = self.cleaner.clean_markdown_string(text)
+        self.assertIn(code, result)
+        self.assertNotIn("[12].", result)          # the citation in prose still goes
+        self.assertNotIn("(see Table 2)", result)
+
+    def test_tilde_fence_is_unchanged(self):
+        code = "~~~\nx = a[3]  # (see below)\n~~~"
+        result = self.cleaner.clean_markdown_string(f"{self.PROSE}.\n\n{code}\n\n{self.PROSE}.\n")
+        self.assertIn(code, result)
+
+    def test_inline_code_is_unchanged(self):
+        text = f"{self.PROSE}. Use `scores[3]` for the third and ``a[1] ` b[2]`` for a pair [7].\n"
+        result = self.cleaner.clean_markdown_string(text)
+        self.assertIn("`scores[3]`", result)
+        self.assertIn("``a[1] ` b[2]``", result)
+        self.assertNotIn("[7]", result)
+
+    def test_footnote_marker_next_to_inline_code_still_goes(self):
+        text = f"{self.PROSE}.12 Then call `f(x)` and stop.3 The rest follows in the next section of the paper.\n"
+        result = self.cleaner.clean_markdown_string(text)
+        self.assertNotIn(".12", result)
+        self.assertNotIn(".3", result)
+        self.assertIn("`f(x)`", result)
+
+    def test_a_lone_backtick_protects_nothing(self):
+        text = f"{self.PROSE} with a stray ` mark [12] and more text after it to the end.\n"
+        self.assertNotIn("[12]", self.cleaner.clean_markdown_string(text))
+
+    def test_private_use_characters_in_the_text_survive(self):
+        text = f"{self.PROSE} \ue000 and \ue001 with `a[1]` in it, and more text after it.\n"
+        result = self.cleaner.clean_markdown_string(text)
+        self.assertIn("\ue000 and \ue001 with `a[1]`", result)
+
+
 BODY = "This paragraph is substantive body text that is long enough to keep in the output. "
 
 
