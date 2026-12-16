@@ -361,20 +361,15 @@ footnote_patterns:
 # Keys are regex patterns (compiled without IGNORECASE), values are replacement strings
 # ============================================================
 replacements:
-  # --- GLYPH Ligatures (HTML-escaped and plain) ---
-  'GLYPH&lt;28&gt;': 'fi'
-  'GLYPH<28>': 'fi'
-  'GLYPH&lt;29&gt;': 'fl'
-  'GLYPH<29>': 'fl'
-  'GLYPH&lt;133&gt;': 'fi'
+  # --- GLYPH Ligatures (one rule for the HTML-escaped and the plain form) ---
+  'GLYPH(?:&lt;|<)28(?:&gt;|>)': 'fi'
+  'GLYPH(?:&lt;|<)29(?:&gt;|>)': 'fl'
+  'GLYPH(?:&lt;|<)133(?:&gt;|>)': 'fi'
 
   # --- GLYPH Punctuation ---
-  'GLYPH&lt;3&gt;': '*'
-  'GLYPH<3>': '*'
-  'GLYPH&lt;21&gt;': '-'
-  'GLYPH<21>': '-'
-  'GLYPH&lt;22&gt;': '—'
-  'GLYPH<22>': '—'
+  'GLYPH(?:&lt;|<)3(?:&gt;|>)': '*'
+  'GLYPH(?:&lt;|<)21(?:&gt;|>)': '-'
+  'GLYPH(?:&lt;|<)22(?:&gt;|>)': '—'
   # GLYPH<15> has different values: HTML-escaped → dash, plain → bullet
   'GLYPH&lt;15&gt;': '-'
   'GLYPH<15>': '•'

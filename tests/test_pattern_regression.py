@@ -526,6 +526,17 @@ class TestReplacements(unittest.TestCase):
         result = self.cleaner.clean_markdown_string(text)
         self.assertIn("first", result)
 
+    def test_replaces_glyph_mixed_escaping(self):
+        # A converter can escape one bracket and not the other
+        for text in ("The GLYPH&lt;28>rst item.", "The GLYPH<28&gt;rst item."):
+            self.assertIn("first", self.cleaner.clean_markdown_string(text))
+        self.assertIn("flow", self.cleaner.clean_markdown_string("The GLYPH&lt;29>ow."))
+        self.assertIn("a - b", self.cleaner.clean_markdown_string("a GLYPH<21&gt; b"))
+
+    def test_glyph_15_keeps_its_two_values(self):
+        self.assertIn("- item", self.cleaner.clean_markdown_string("GLYPH&lt;15&gt; item"))
+        self.assertIn("• item", self.cleaner.clean_markdown_string("GLYPH<15> item"))
+
     def test_replaces_glyph_29_fl(self):
         text = "The GLYPH<29>ow of water."
         result = self.cleaner.clean_markdown_string(text)
