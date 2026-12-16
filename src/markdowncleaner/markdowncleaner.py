@@ -5,6 +5,10 @@ import logging
 import re
 import ftfy
 from markdowncleaner.config.loader import get_default_patterns, CleaningPatterns
+from markdowncleaner.reference_lists import find_reference_spans
+from markdowncleaner._markdown import (  # noqa: F401  (re-exported)
+    _ATX_HEADING_REGEX, _ATX_CLOSING_REGEX, _CODE_FENCE_REGEX, _fence_mask, _heading_levels,
+)
 
 _logger = logging.getLogger(__name__)
 
@@ -16,50 +20,6 @@ _DOUBLE_QUOTES = ["\u00ab", "\u2039", "\u00bb", "\u203a", "\u201e", "\u201c", "\
 _SINGLE_QUOTES = ["\u2018", "\u201b", "\u2019", "\u275b", "\u275c", "\u00b4"]
 _DOUBLE_QUOTES_REGEX = re.compile("|".join(_DOUBLE_QUOTES))
 _SINGLE_QUOTES_REGEX = re.compile("|".join(_SINGLE_QUOTES))
-
-# ATX heading: up to 3 spaces, 1-6 hashes, then whitespace or end of line (CommonMark)
-_ATX_HEADING_REGEX = re.compile(r'^ {0,3}(#{1,6})(?:\s|$)')
-# ATX closing sequence, e.g. the trailing ' ##' in '## References ##'
-_ATX_CLOSING_REGEX = re.compile(r'\s+#+\s*$')
-# Code fence opener/closer (up to 3 spaces of indentation; 4 is indented code):
-# group 1 is the fence, group 2 any info string.
-# A backtick fence's info string may not contain backticks ('```x```' is inline code).
-_CODE_FENCE_REGEX = re.compile(r'^ {0,3}(`{3,}(?=[^`]*$)|~{3,})(.*)$')
-
-
-def _fence_mask(lines: list[str]) -> list[bool]:
-    """Return, for each line, whether it belongs to a fenced code block (fences included).
-
-    A fence that never closes is treated as stray text, so it does not swallow
-    the rest of the document.
-    """
-    mask = [False] * len(lines)
-    fence = None
-    fence_start = 0
-    for idx, raw_line in enumerate(lines):
-        fence_match = _CODE_FENCE_REGEX.match(raw_line.rstrip())
-        if fence is None:
-            if fence_match:
-                fence = fence_match.group(1)
-                fence_start = idx
-        elif fence_match and fence_match.group(1).startswith(fence) and not fence_match.group(2).strip():
-            for j in range(fence_start, idx + 1):
-                mask[j] = True
-            fence = None
-    return mask
-
-
-def _heading_levels(lines: list[str]) -> list[int]:
-    """Return the heading level of each line (0 = not a heading).
-
-    A heading needs a space after its hashes ('#tag' is not one), and lines
-    inside fenced code blocks are never headings (a '# comment' in code).
-    """
-    levels = []
-    for raw_line, in_fence in zip(lines, _fence_mask(lines)):
-        heading_match = None if in_fence else _ATX_HEADING_REGEX.match(raw_line)
-        levels.append(len(heading_match.group(1)) if heading_match else 0)
-    return levels
 
 
 def _is_list_item(line: str) -> bool:
@@ -164,9 +124,10 @@ class MarkdownCleaner:
             if ftfy.is_bad(content):
                 content = ftfy.fix_text(content)
 
-        # Heuristically detect and remove blocks of lines with bibliographic information
+        # Remove reference lists. First, because the later steps delete the lines and
+        # short entries by which a list is recognised.
         if self.options.remove_references_heuristically:
-            content = self._remove_bibliographic_lines(content)
+            content = self._remove_reference_lists(content)
 
         # Reduce two or more subsequent spaces to a single space, outside code blocks
         lines = content.splitlines(keepends=True)
@@ -214,133 +175,28 @@ class MarkdownCleaner:
 
         return content
 
-    def _remove_bibliographic_lines(self, text: str, score_threshold: int = 3) -> str:
+    def _remove_reference_lists(self, text: str) -> str:
         """
-        Remove bibliographic reference lines from text.
-
-        Detects and removes individual lines that appear to be bibliography entries
-        by scoring each line based on bibliographic patterns.
+        Remove reference lists (bibliographies): the sections under headings such as
+        'References' or 'Works Cited', and stretches that read as a reference list
+        without such a heading. Notes are not taken for a list.
 
         Args:
             text: Input text to clean
-            score_threshold: Minimum score for a line to be removed (default: 3)
 
         Returns:
-            Text with bibliographic lines removed
+            Text with reference lists removed
         """
-        lines = text.splitlines()
-        result_lines = []
-
-        for line in lines:
-            score = self._score_bibliography_line(line)
-            if score < score_threshold:
-                result_lines.append(line)
-
-        return '\n'.join(result_lines)
-
-    def _score_bibliography_line(self, line: str) -> int:
-        """
-        Score a line based on bibliographic patterns.
-
-        Args:
-            line: Line of text to score
-
-        Returns:
-            Integer score based on number of bibliographic patterns matched
-        """
-        score = 0
-        stripped = line.strip()
-
-        # Don't score very short lines
-        if len(stripped) < 20:
-            return 0
-
-        # 1 point patterns
-
-        # Year in parentheses: (1984), (2020), or [1960]
-        if re.search(r'\([12][089]\d{2}\)|\[[12][089]\d{2}\]', line):
-            score += 1
-
-        # Page ranges: 35-57, pp. 332-487, 283-310
-        if re.search(r'\bpp?\.\s*\d+-\d+|\b\d{2,3}-\d{2,3}\b', line):
-            score += 1
-
-        # Publisher/location: "Cambridge, MA: Harvard", "Oxford: Clarendon Press"
-        if re.search(r'[A-Z][a-z]+(?:,\s*[A-Z]{2})?:\s*[A-Z][a-z]+', line):
-            score += 1
-
-        # Numbered list format: starts with "1. ", "14. ", etc.
-        if re.match(r'^\s*\d{1,3}\.\s+', line):
-            score += 1
-
-        # Bullet format: starts with "- " or "• "
-        if re.match(r'^\s*[-•]\s+', line):
-            score += 1
-
-        # Italic markers: *Title Text*
-        if re.search(r'\*[^*]+\*', line):
-            score += 1
-
-        # "In:" followed by capital letter
-        if re.search(r'\bIn:\s+[A-Z]', line):
-            score += 1
-
-        # Ampersand: " & " in author context
-        if ' & ' in line:
-            score += 1
-
-        # Multiple initials: "J. B. Wiesner", "M.A.", "H. F."
-        if re.search(r'\b[A-Z]\.\s*[A-Z]\.|\b[A-Z]\.[A-Z]\.', line):
-            score += 1
-
-        # "et al."
-        if 'et al.' in line:
-            score += 1
-
-        # Author name patterns: "LastName, FirstInitial." or "LastName, FirstName" at line start
-        if re.match(r'^\s*[A-Z][a-z]+,\s+[A-Z]', line):
-            score += 1
-
-        # Punctuation density: >8% of characters are . , : ; ( )
-        if len(line) > 0:
-            punct_chars = sum(1 for c in line if c in '.,;:()')
-            if punct_chars / len(line) > 0.08:
-                score += 1
-
-        # 2 point patterns
-
-        # Common journal names
-        if re.search(r'\b(journal|proceedings|review|quarterly|annals|transactions|bulletin|University Press)\b', line, re.IGNORECASE):
-            score += 2
-
-        # Author initial and date without brackets separated with dots
-        if re.search(r' [A-Za-z]\. \d{4}\. ', line):
-            score += 2
-        if re.search(r' [A-Za-z]\.\, \d{4}\, ', line):
-            score += 2
-        # Author lastname, first abbreviated, date in brackets, then title, e.g., Axelrod, R. (1984) T
-        if re.search(r'\w+,\s+([A-Z]\.)+\s+\(\d{4}\)\s+[A-Z]', line):
-            score += 2
-
-        # volumne and page ranges
-        if re.search(r' \d{2,3}: \d{1,4}[-–—]\d{2,4}', line):
-            score += 2
-
-        # 3 point patterns
-
-        # Volume/issue: 121(3), 14(2), Vol. I, vol(issue)
-        if re.search(r'\b\d+\(\d+\)\b|Vol\.\s*[IVX]+|vol\.\s*\d+', line, re.IGNORECASE):
-            score += 3
-
-        # DOI: doi.org/, DOI:
-        if re.search(r'doi\.org/|DOI:', line, re.IGNORECASE):
-            score += 3
-
-        # Editor markers: "Ed." or "Eds." (as standalone word or in parentheses)
-        if re.search(r'\bEds?\.\b|\(Eds?\.\)', line):
-            score += 3
-
-        return score
+        pieces = []
+        at = 0
+        for start, end in find_reference_spans(text):
+            pieces.append(text[at:start])
+            # A list that started inside a line leaves a line break in its place
+            if start > 0 and text[start - 1] not in '\n\f':
+                pieces.append('\n')
+            at = end
+        pieces.append(text[at:])
+        return ''.join(pieces)
 
     def _normalize_quotation_symbols(self, text: str) -> str:
         """

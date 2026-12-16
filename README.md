@@ -7,7 +7,7 @@ I use this myself in a workflow that processes academic PDFs using [docling](htt
 ## Description
 
 `markdowncleaner` removes unwanted content such as:
-- References, bibliographies, and citations (including heuristic detection of bibliographic lines)
+- Reference lists and bibliographies, with or without a heading, and citations
 - Footnotes and endnote references in text
 - Copyright notices and legal disclaimers
 - Acknowledgements and funding information
@@ -116,8 +116,11 @@ markdowncleaner input.md --no-replacements --keep-inline-patterns
 # Disable formatting operations
 markdowncleaner input.md --no-crimping --keep-empty-lines
 
-# Keep references (disable heuristic reference detection)
+# Don't detect reference lists heuristically (a References section is still removed)
 markdowncleaner input.md --keep-references
+
+# Keep sections under a References heading too
+markdowncleaner input.md --keep-references --keep-sections
 ```
 
 **Available CLI Options:**
@@ -130,14 +133,14 @@ markdowncleaner input.md --keep-references
 - `--keep-short-lines`: Don't remove lines shorter than minimum length
 - `--min-line-length`: Minimum line length to keep (default: 70)
 - `--keep-bad-lines`: Don't remove lines matching bad line patterns
-- `--keep-sections`: Don't remove sections like References, Acknowledgements
+- `--keep-sections`: Don't remove sections by their heading (Acknowledgements, Funding, References). Reference lists are still found heuristically, unless `--keep-references` is given too
 - `--keep-duplicate-headlines`: Don't remove duplicate headlines
 - `--keep-footnotes`: Don't remove footnote references in text
 - `--no-replacements`: Don't perform text replacements
 - `--keep-inline-patterns`: Don't remove inline patterns like citations
 - `--keep-empty-lines`: Don't contract consecutive empty lines
 - `--no-crimping`: Don't crimp linebreaks (fix line break errors from PDF conversion)
-- `--keep-references`: Don't heuristically detect and remove bibliographic reference lines
+- `--keep-references`: Don't detect reference lists heuristically. A section under a heading such as `References` is still removed by the section patterns, unless `--keep-sections` is given too
 
 ### Batch Processing Script
 
@@ -207,7 +210,7 @@ All available `CleanerOptions`:
 - `remove_within_lines`: Remove specific patterns within lines (default: True)
 - `contract_empty_lines`: Reduce multiple consecutive empty lines to one (default: True)
 - `crimp_linebreaks`: Fix line break errors from PDF conversion (default: True)
-- `remove_references_heuristically`: Heuristically detect and remove bibliographic reference lines by scoring lines based on bibliographic patterns (default: True)
+- `remove_references_heuristically`: Find reference lists and remove each as a whole: stretches of about 2,000 characters or more that read as a reference list, with or without a heading, and the section under a heading such as `References`, `Bibliography` or `Works Cited`. Notes are not taken for a list. Running text that cites densely is told from a list by its function words (English; German, French and Spanish with less certainty). Switched off, `remove_sections` with the default patterns still removes sections under a `References`, `Bibliography` or `Works Cited` heading (default: True)
 
 ## License
 

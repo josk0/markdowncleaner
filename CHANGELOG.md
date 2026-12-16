@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+Heuristic reference removal now finds reference lists as whole stretches of text, in place of the line-by-line scorer. No option, flag or default changes its name or its value. Cleaned output will differ from 0.4.0, and 0.4.0 output cannot be reproduced exactly.
+
+### Changed
+- **`remove_references_heuristically` removes reference lists as a whole**, as the first cleaning step (`markdowncleaner.reference_lists.find_reference_spans`). It removes stretches of about 2,000 characters or more that read as a reference list by their density of years and citation cues. This covers lists without a heading, lists under a plain line `References`, and the rest of a list after a stray heading (a running head or DOI that the PDF converter turned into a heading). A list found this way ends at a recognised section heading (`Appendix`, `Results`, `Chapter 5`), at fenced code or a table, and at any heading that no entry follows. Text in fenced code or in a table of two columns or more never counts towards a list
+- The step also removes the section under a reference heading, so these go when `remove_sections` is off too: `References`, `Bibliography`, `Reference List`, `List of References`, `References Cited`, `Works Cited`, `List of Works Cited`, `Literature Cited`, `References and Further Reading`, `Literaturverzeichnis`, with or without a section number, emphasis or a closing colon. Headings of up to four words that end in `References` or `Bibliography` (`Selected References`) count when an entry follows them, and `Literatur` when its section opens with an entry
+- A section headed `References and Notes` is removed unless its content reads as notes or as running text. 0.4.0 kept the heading and deleted most of its lines one by one
+- What the step no longer removes: single lines that look like a reference (in 0.4.0 these were often body sentences and citation footnotes), and a list without a heading in a dense stretch shorter than about 2,000 characters
+- The step does not take notes for a reference list: text under a notes heading, or numbered and opening as notes do (`See`, `Cf.`, `Ibid.`) or without years. Under a reference heading the whole section goes, a notes subsection included. The default section and line patterns still remove `Notes` and `Endnotes` sections and numbered note lines, as before
+- Running text that cites in nearly every sentence is told from a list by its function words, in English and, where the text does not show entries as a list does, in German, French and Spanish. A page of such text in another language, or in terse English without those words, can still be taken for a list. Paragraphs of such text right before a list without a heading stay
+
+### Removed
+- The line scorer behind `remove_references_heuristically` in 0.4.0. There is no option to bring it back
+
+### Unchanged
+- `remove_sections`, its default and its patterns. With `remove_references_heuristically=False` (or `--keep-references`) a section under a heading that the default patterns match (`References`, `Bibliography`, `Works Cited`) is still removed, as in 0.4.0; switch `remove_sections` off as well (`--keep-sections`) to keep it
+
 ## 0.4.0 - 2026-11-12
 
 This release fixes several default patterns and heuristics that silently damaged or deleted legitimate text. Cleaned output will differ from 0.3.1.
