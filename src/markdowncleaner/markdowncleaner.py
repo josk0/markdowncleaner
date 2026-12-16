@@ -179,7 +179,7 @@ class MarkdownCleaner:
         """
         Remove reference lists (bibliographies): the sections under headings such as
         'References' or 'Works Cited', and stretches that read as a reference list
-        without such a heading. Endnotes are kept where they can be told from a list.
+        without such a heading. Notes are not taken for a list.
 
         Args:
             text: Input text to clean

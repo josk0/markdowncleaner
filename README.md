@@ -116,8 +116,11 @@ markdowncleaner input.md --no-replacements --keep-inline-patterns
 # Disable formatting operations
 markdowncleaner input.md --no-crimping --keep-empty-lines
 
-# Keep reference lists
+# Don't detect reference lists heuristically (a References section is still removed)
 markdowncleaner input.md --keep-references
+
+# Keep sections under a References heading too
+markdowncleaner input.md --keep-references --keep-sections
 ```
 
 **Available CLI Options:**
@@ -130,15 +133,14 @@ markdowncleaner input.md --keep-references
 - `--keep-short-lines`: Don't remove lines shorter than minimum length
 - `--min-line-length`: Minimum line length to keep (default: 70)
 - `--keep-bad-lines`: Don't remove lines matching bad line patterns
-- `--keep-sections`: Don't remove sections like Acknowledgements, Funding
+- `--keep-sections`: Don't remove sections like References, Acknowledgements
 - `--keep-duplicate-headlines`: Don't remove duplicate headlines
 - `--keep-footnotes`: Don't remove footnote references in text
 - `--no-replacements`: Don't perform text replacements
 - `--keep-inline-patterns`: Don't remove inline patterns like citations
 - `--keep-empty-lines`: Don't contract consecutive empty lines
 - `--no-crimping`: Don't crimp linebreaks (fix line break errors from PDF conversion)
-- `--keep-references`: Don't remove reference lists
-- `--remove-reference-lines`: Also remove single lines that score as bibliographic references (off by default: it can delete body text)
+- `--keep-references`: Don't detect reference lists heuristically. A section under a heading such as `References` is still removed, unless `--keep-sections` is given too
 
 ### Batch Processing Script
 
@@ -185,7 +187,7 @@ pip install tqdm
 
 The default cleaning patterns are defined in `default_cleaning_patterns.yaml` and include:
 
-- **Sections to Remove**: Acknowledgements, Funding, Author Biographies, etc. (reference lists are found by `remove_reference_lists`, not by these patterns)
+- **Sections to Remove**: Acknowledgements, References, Bibliography, etc.
 - **Bad Inline Patterns**: Citations, figure references, etc.
 - **Bad Lines Patterns**: Copyright notices, DOIs, URLs, etc.
 - **Footnote Patterns**: Footnote references in text that fit the pattern '.1'
@@ -208,8 +210,7 @@ All available `CleanerOptions`:
 - `remove_within_lines`: Remove specific patterns within lines (default: True)
 - `contract_empty_lines`: Reduce multiple consecutive empty lines to one (default: True)
 - `crimp_linebreaks`: Fix line break errors from PDF conversion (default: True)
-- `remove_references_heuristically`: Heuristically detect and remove bibliographic reference lines by scoring lines based on bibliographic patterns. It works on single lines anywhere in the document and can delete body sentences and citation footnotes (default: False)
-- `remove_reference_lists`: Remove reference lists: the section under a heading such as `References`, `Bibliography` or `Works Cited`, and stretches of about 2,000 characters or more that read as a reference list without such a heading. Endnotes are kept where they can be told from a list (default: True)
+- `remove_references_heuristically`: Find reference lists and remove each as a whole: stretches of about 2,000 characters or more that read as a reference list, with or without a heading, and the section under a heading such as `References`, `Bibliography` or `Works Cited`. Notes are not taken for a list. Running text that cites densely is recognised in English, German, French and Spanish. Switched off, `remove_sections` still removes sections under a reference heading (default: True)
 
 ## License
 

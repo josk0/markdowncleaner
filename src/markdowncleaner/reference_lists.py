@@ -79,8 +79,8 @@ _ATX = r" {0,3}#{1,6}[ \t]"
 _OPEN = r"[*_ \t]*(?:<u>[*_ \t]*)?"
 _NUMBER = r"(?:(?:\d{1,2}(?:\.\d{1,2})*[.)]?|[IVXLC]{1,7}[.)]|[A-Z][.)])[ \t][*_ \t]*)?"
 _CLOSE = r"[*_ \t:.,]*(?:</u>[*_ \t:.,]*)?(?:[ \t]#+[ \t]*)?"
-# The names of a reference list. These are the only place that says which headings are
-# list headings.
+# The names of a reference list, for this module. Section removal has its own patterns
+# (``sections_to_remove`` in the YAML).
 _LIST_NAMES = (
     r"references|bibliography|reference list|list of references|references cited"
     r"|references and further reading|bibliography and further reading|(?:list of )?works cited"
