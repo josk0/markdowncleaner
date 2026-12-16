@@ -266,9 +266,14 @@ class TestStrayHeadings:
         assert k.startswith(b0) and k.endswith("## Appendix\n\n" + tail + "\n")
 
     def test_a_heading_above_the_list_heading_ends_the_list(self):
-        rest = "# The Committee in Practice\n\n" + entries(25, 15) + "\n"
+        rest = "# The Committee in Practice\n\n" + body(1500, 3) + "\n"
         text = body(3000) + "\n\n## References\n\n" + entries(15) + "\n\n" + rest
         assert kept(text).endswith(rest)
+
+    def test_a_heading_above_the_list_heading_stays_and_a_long_list_under_it_goes(self):
+        text = body(3000) + "\n\n## References\n\n" + entries(15) + "\n\n# The Committee in Practice\n\n" + entries(25, 15) + "\n"
+        assert MARK not in kept(text)
+        assert kept(text).rstrip().endswith("# The Committee in Practice")
 
     def test_a_wrapped_entry_after_the_stray_heading(self):
         wrapped = "of voting and deliberation in small committees and\nlarge assemblies under uncertainty about outcomes\n"
@@ -1035,3 +1040,62 @@ class TestCitingParagraphsBeforeAnUnheadedList:
         terse = "\n".join(f"{SURNAMES[i % 16]} ({1980 + i}) compared the samples on pp. {10 + i}–{14 + i}." for i in range(60))
         text = body(1600) + "\n\n" + "\n\n".join(self.paragraphs(4)) + "\n\n" + terse + "\n\n" + body(1600, 2) + "\n"
         assert find_reference_spans(text) == []
+
+
+class TestTheRestOfAListAfterAHeadingThatEndsIt:
+    """A heading that ends a list is not the end of the stretch: what follows it is
+    examined as a list without a heading would be."""
+
+    def test_a_running_head_above_the_lists_level(self):
+        text = (
+            body(1600) + "\n\n## References\n\n" + entries(12) + "\n\n# Committees and Voting Rules\n\n"
+            + entries(28, 12) + "\n"
+        )
+        assert removed(text).count(MARK) == 40
+        assert "# Committees and Voting Rules" in kept(text)
+
+    def test_a_running_head_with_a_line_of_page_furniture(self):
+        furniture = "This article is protected by copyright. All rights reserved."
+        text = (
+            body(1600) + "\n\n## References\n\n" + entries(12) + "\n\n## 48 Committees and Voting\n\n" + furniture
+            + "\n\n" + entries(28, 12) + "\n"
+        )
+        assert removed(text).count(MARK) >= 39
+        assert furniture in kept(text)
+
+    def test_a_short_rest_is_kept(self):
+        text = (
+            body(1600) + "\n\n## References\n\n" + entries(30) + "\n\n# The Next Chapter\n\nIt was a long year.\n\n"
+            + entries(5, 30) + "\n"
+        )
+        assert removed(text).count(MARK) == 30
+
+    def test_citing_prose_under_the_next_chapter_is_kept(self):
+        chapter = "# The Next Chapter\n\n" + citing_prose(40, sep=" ") + "\n"
+        text = body(1600) + "\n\n## References\n\n" + entries(30) + "\n\n" + chapter
+        assert removed(text).count(MARK) == 30
+        assert chapter in kept(text)
+
+    def test_a_bibliographic_essay_under_the_next_heading_is_kept(self):
+        essay = (
+            "actual desires, as they often are. Contemporary philosophers who come close are Mark Murphy, "
+            '"The Simple Theory," Nous 33 (1999): 247–72, and Simon Keller\'s "Welfare and the Achievement of '
+            'Goals," Philosophical Studies 121 (2004): 27–41. Richard Taylor\'s "The Meaning of Life," from his '
+            "book Good and Evil (Prometheus Books, 2000), pp. 256–68, takes the view that it gives a life meaning. "
+        ) * 5
+        text = body(1600) + "\n\n## References\n\n" + entries(30) + "\n\n# Very few have defended the view of\n\n" + essay + "\n"
+        assert removed(text).count(MARK) == 30 and essay in kept(text)
+
+    def test_notes_under_the_next_heading_are_kept(self):
+        text = body(1600) + "\n\n## References\n\n" + entries(30) + "\n\n# Notes\n\n" + endnotes(40, heading=False) + "\n"
+        assert removed(text).count(MARK) == 30
+        assert "# Notes" in kept(text) and kept(text).count("\n") > 40
+
+    def test_many_headings_that_end_a_list_take_linear_time(self):
+        unit = "## A Section Heading\n\nIt was said that this is not what we were told.\n\n" + entries(3) + "\n\n"
+        times = []
+        for n in (400, 1600):
+            start = time.perf_counter()
+            find_reference_spans(unit * n)
+            times.append(time.perf_counter() - start)
+        assert times[1] < 12 * times[0] + 0.5

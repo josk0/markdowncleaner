@@ -1068,6 +1068,10 @@ def _list_goes_on(text: str, pos: int) -> bool:
     )
 
 
+#: How often what follows a heading that ended a list is examined again, per segment.
+_MAX_RESTS = 3
+
+
 def _density_spans(text: str, md: _Markdown | None = None) -> list[tuple[int, int]]:
     """The stretches of ``text`` that read as a reference list by their density of years
     and citation cues, sorted and disjoint.
@@ -1109,49 +1113,63 @@ def _density_spans(text: str, md: _Markdown | None = None) -> list[tuple[int, in
         # Notes or list is decided on the whole stretch, before its end is refined: the
         # last note ("Ibid.") may be what shows it is notes.
         for x, y in _segments(text, a, max(b, raw_b)):
-            # A stop where the stretch starts leaves nothing of it.
-            i = bisect.bisect_left(stops, x)
-            y_cut = min(y, b, stops[i] if i < len(stops) else y)
-            # Paragraphs of running text before the list stay. What follows them must then
-            # show entries: lines that cite without the words of running text do not.
-            after_prose = _skip_leading_prose(text, x, y_cut, md)
-            start = _skip_leading_text(text, after_prose, y_cut, md)
-            # Clipped at fenced code first: what follows the code does not show that a
-            # heading before it belongs to the list.
-            y_cut = _cut_at_headings(text, start, md.first_fenced(start, y_cut), md)
-            # The size test is on the stretch before its end is refined, so a list just
-            # over MIN_SPAN is not lost to an end moved back by a line or two. Trimmed by more
-            # than a block, it must show entries as densely as a list: else the trimmed
-            # text, not a list, made the stretch long enough.
-            # A notes section can break into several dense stretches; one that starts
-            # soon after a notes stretch and goes on with its numbering (its first entry
-            # follows the last note, up to ten notes missed between), with no list heading
-            # between, is notes too.
-            carried = (
-                0 <= notes_end
-                and x - notes_end <= 2 * WINDOW
-                and notes_last < (_entry_number_range(text[x:y]) or (0, 0))[0] <= notes_last + 10
-                and not _headings(_LIST_HEADING, text, notes_end, x + STEP)
-                and not _headings(_MIXED_HEADING, text, notes_end, x + STEP)
-            )
-            notes = carried or _is_notes(text, x, y) or md.under_notes_heading(x, list_heads)
-            # A short piece is too little to start a notes run on, but goes on with one.
-            if notes and (carried or y - x >= MIN_SPAN):
-                notes_end = y
-                notes_last = (_entry_number_range(text[x:y]) or (0, notes_last))[1]
-            # What is removed, [start, y_cut), is what must be long enough and read as a list.
-            kept_len = y_cut - start
-            if (
-                y - x >= MIN_SPAN
-                and (kept_len >= MIN_SPAN - STEP or (kept_len >= MIN_SPAN // 2 and _has_entries(text, start, y_cut)))
-                and not notes
-                and (after_prose == x or _has_entries(text, start, y_cut))
-                and not _reads_as_prose(text, start, y_cut, other_languages=not _shows_entries(text, start, y_cut))
-            ):
-                if spans and spans[-1][1] == start:
-                    spans[-1] = (spans[-1][0], y_cut)
-                else:
-                    spans.append((start, y_cut))
+            # A heading that ends the list is not the end of the stretch: what follows it
+            # is examined as a stretch of its own, as a list without a heading would be.
+            # It must open with an entry and show entries beyond doubt: text under a new
+            # heading that cites in every sentence, or a bibliographic essay, does not.
+            # (A few times only: every round reads the rest of the segment.)
+            for rest in range(_MAX_RESTS + 1):
+                # A stop where the stretch starts leaves nothing of it.
+                i = bisect.bisect_left(stops, x)
+                y_cut = min(y, b, stops[i] if i < len(stops) else y)
+                # Paragraphs of running text before the list stay. What follows them must then
+                # show entries: lines that cite without the words of running text do not.
+                after_prose = _skip_leading_prose(text, x, y_cut, md)
+                start = _skip_leading_text(text, after_prose, y_cut, md)
+                if rest and start == x:
+                    # The heading that ended the list stays, also when entries follow it.
+                    start = min(md.starts[bisect.bisect_right(md.starts, x)], y_cut)
+                # Clipped at fenced code first: what follows the code does not show that a
+                # heading before it belongs to the list.
+                fenced = md.first_fenced(start, y_cut)
+                y_cut = _cut_at_headings(text, start, fenced, md)
+                # The size test is on the stretch before its end is refined, so a list just
+                # over MIN_SPAN is not lost to an end moved back by a line or two. Trimmed by more
+                # than a block, it must show entries as densely as a list: else the trimmed
+                # text, not a list, made the stretch long enough.
+                # A notes section can break into several dense stretches; one that starts
+                # soon after a notes stretch and goes on with its numbering (its first entry
+                # follows the last note, up to ten notes missed between), with no list heading
+                # between, is notes too.
+                carried = (
+                    0 <= notes_end
+                    and x - notes_end <= 2 * WINDOW
+                    and notes_last < (_entry_number_range(text[x:y]) or (0, 0))[0] <= notes_last + 10
+                    and not _headings(_LIST_HEADING, text, notes_end, x + STEP)
+                    and not _headings(_MIXED_HEADING, text, notes_end, x + STEP)
+                )
+                notes = carried or _is_notes(text, x, y) or md.under_notes_heading(x, list_heads)
+                # A short piece is too little to start a notes run on, but goes on with one.
+                if notes and (carried or y - x >= MIN_SPAN):
+                    notes_end = y
+                    notes_last = (_entry_number_range(text[x:y]) or (0, notes_last))[1]
+                # What is removed, [start, y_cut), is what must be long enough and read as a list.
+                kept_len = y_cut - start
+                if (
+                    y - x >= MIN_SPAN
+                    and (kept_len >= MIN_SPAN - STEP or (kept_len >= MIN_SPAN // 2 and _has_entries(text, start, y_cut)))
+                    and not notes
+                    and (after_prose == x or _has_entries(text, start, y_cut))
+                    and (not rest or (_entry_starts(text, start, x, y_cut) and _shows_entries(text, start, y_cut)))
+                    and not _reads_as_prose(text, start, y_cut, other_languages=not _shows_entries(text, start, y_cut))
+                ):
+                    if spans and spans[-1][1] == start:
+                        spans[-1] = (spans[-1][0], y_cut)
+                    else:
+                        spans.append((start, y_cut))
+                if not (x < y_cut < fenced and y_cut in md.heading_at):
+                    break
+                x = y_cut
     return spans
 
 
