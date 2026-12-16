@@ -530,6 +530,17 @@ def _has_entries(text: str, a: int, b: int) -> bool:
     return max(line_starts, marks) * 400 >= b - a
 
 
+_YEAR_SET_OFF = re.compile(r"\((?:1[89]|20)\d\d[a-z]?\)[.,:]|, (?:1[89]|20)\d\d[a-z]?[.,:]")
+
+
+def _shows_entries(text: str, a: int, b: int) -> bool:
+    """Whether ``text[a:b]`` shows entries beyond doubt: as densely as :func:`_has_entries`
+    asks, and with years set off as entries set them ("(2001)." or ", 2001,"), not as a
+    sentence does ("Abbott, J. (2001) argues ..."). Such a stretch is a list whatever
+    words of another language its titles hold."""
+    return _has_entries(text, a, b) and sum(1 for _ in _YEAR_SET_OFF.finditer(text, a, b)) * 800 >= b - a
+
+
 def _entry_number_range(segment: str) -> tuple[int, int] | None:
     """First and last number of the segment's longest entry-number chain."""
     marks = list(_ENTRY_MARK.finditer(segment))
@@ -591,8 +602,9 @@ def _has_note_lines(text: str, a: int, b: int) -> bool:
         return False
     numbered = [m.start() for m in _NUMBERED_LINE.finditer(text, a, b)]
     if numbered:
-        notes = sum(1 for pos in numbered if _NOTE_LINE.match(text, pos, b))
-        return notes >= NOTES_MIN_NOTE_OPENING * len(numbered) and notes >= 1
+        numbered_notes = sum(1 for pos in numbered if _NOTE_LINE.match(text, pos, b))
+        notes = len(_NOTE_LINE.findall(text, a, b))  # also lines without a number
+        return notes >= 1 and notes >= NOTES_MIN_NOTE_OPENING * (len(numbered) + notes - numbered_notes)
     notes = len(_NOTE_LINE.findall(text, a, b))
     lines = sum(1 for line in re.split(r"[\n\f]", text[a:b]) if line.strip())
     return notes >= 2 and notes >= NOTES_MIN_NOTE_OPENING * lines
@@ -949,19 +961,21 @@ def _cut_at_headings(text: str, x: int, y: int, md: _Markdown) -> int:
 
 
 _CONTINUES = re.compile(r"\s*[,;:.)\]]")
+_CONTINUES_IN_WORDS = re.compile(r"\s*[a-z]")
 
 
 def _list_goes_on(text: str, pos: int) -> bool:
     """Whether the line that ends at ``pos`` is a fragment of an entry, not a heading: the
-    next line opens with the punctuation that continues an entry (", 10(3): 200–"), and
-    what follows still reads as a reference list, with years as often as in one and not
-    as running text."""
+    next line opens with the punctuation that continues an entry (", 10(3): 200–"), or
+    with a lower-case word and an entry starts right after it ("and Theory, 4: 12–30."),
+    and what follows still reads as a reference list, with years as often as in one and
+    not as running text."""
     end = min(len(text), pos + WINDOW)
-    return (
-        bool(_CONTINUES.match(text, pos, end))
-        and sum(1 for _ in _YEAR.finditer(text, pos, end)) >= MIN_FLAGGED
-        and not _reads_as_prose(text, pos, end)
-    )
+    if not _CONTINUES.match(text, pos, end):
+        m = _CONTINUES_IN_WORDS.match(text, pos, end)
+        if not m or not _entry_starts(text, _line_end(text, m.end() - 1), max(0, pos - WINDOW)):
+            return False
+    return sum(1 for _ in _YEAR.finditer(text, pos, end)) >= MIN_FLAGGED and not _reads_as_prose(text, pos, end)
 
 
 def _density_spans(text: str, md: _Markdown | None = None) -> list[tuple[int, int]]:
@@ -1038,7 +1052,7 @@ def _density_spans(text: str, md: _Markdown | None = None) -> list[tuple[int, in
                 y - x >= MIN_SPAN
                 and (kept_len >= MIN_SPAN - STEP or (kept_len >= MIN_SPAN // 2 and _has_entries(text, start, y_cut)))
                 and not notes
-                and not _reads_as_prose(text, start, y_cut, other_languages=not _has_entries(text, start, y_cut))
+                and not _reads_as_prose(text, start, y_cut, other_languages=not _shows_entries(text, start, y_cut))
             ):
                 if spans and spans[-1][1] == start:
                     spans[-1] = (spans[-1][0], y_cut)

@@ -482,6 +482,26 @@ class TestReviewRound2:
         )
         assert kept(intro + "\n" + rows) == intro
 
+    def test_citing_prose_whose_lines_open_like_entries_is_kept_in_french(self):
+        text = "".join(
+            f"Bourdieu, P. ({1970 + i % 30}) soutient que cette analyse est importante pour comprendre "
+            "les pratiques sociales et que les institutions ne sont pas neutres.\n"
+            for i in range(40)
+        )
+        assert find_reference_spans(text) == []
+
+    def test_a_french_list_in_the_name_year_title_style_is_removed(self):
+        text = "".join(
+            f"Durand, J., {1970 + i}, Qu’est-ce que la justice? Ce qui est en jeu, Paris, Seuil, p. {100 + i}–{120 + i}.\n"
+            for i in range(40)
+        )
+        assert kept(text) == ""
+
+    def test_note_lines_without_a_number_count_beside_numbered_items(self):
+        notes = "1. Abbott, J. (2001). A title. Journal of Things, 12(3): 45–67.\nSee also the discussion of this archive.\nIbid., p. 9.\n"
+        text = "# T\n\nBody.\n\n## References and Notes\n\n" + notes + "\n## Next\n\nText.\n"
+        assert find_reference_spans(text) == []
+
     def test_headings_that_follow_one_another_go_with_the_list(self):
         assert kept("## Publications\n\n### Journal Articles\n\n" + self.R) == ""
 
@@ -556,7 +576,7 @@ class TestLoneWordsInAList:
     """A converter can put a fragment of a title on a line of its own, between blank lines."""
 
     @pytest.mark.parametrize("word", ["Methodology", "Results", "Discussion", "Index"])
-    @pytest.mark.parametrize("rest", [", 10(3): 200–211.", ": A Reader, Oxford: Some Press.", ". Oxford: Some Press, 2001."])
+    @pytest.mark.parametrize("rest", [", 10(3): 200–211.", ": A Reader, Oxford: Some Press.", ". Oxford: Some Press, 2001.", "and Theory, 4: 12–30."])
     def test_a_title_fragment_that_reads_as_a_section_name_does_not_end_the_list(self, word, rest):
         rows = entries(15) + f"\n\n{word}\n\n{rest}\n\n" + entries(15, 15)
         text = "# T\n\n" + body(3000) + "\n\n" + rows + "\n"
