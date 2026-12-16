@@ -101,7 +101,7 @@ sections_to_remove:
   - |-
     ^(?:Citations|Provided\s+by|Published\s+by)\s*:
 
-  # --- Appendix (only a heading that is literally 'Appendix*') ---
+  # --- Appendix (only a heading that starts with 'Appendix*', asterisk included) ---
   - |-
     ^Appendix\*
 
@@ -200,7 +200,7 @@ bad_lines_patterns:
   - |-
     ^(?=.{0,250}$).*(?:Accepted:)
   - |-
-    Print Publication Date:
+    ^(?=.{0,250}$).*(?:Print Publication Date:)
   - ^First published
   - |-
     ^(?=.{0,250}$).*(?:Published in)
@@ -215,7 +215,7 @@ bad_lines_patterns:
   - |-
     ^Author\(s\):
   - |-
-    Correspondence:
+    ^(?=.{0,250}$).*(?:Correspondence:)
   - 1 Department of
 
   # --- Figure & Table Captions ---
@@ -229,7 +229,7 @@ bad_lines_patterns:
   # --- Keywords & Subject Lines ---
   - ^[Kk]ey\s?words
   - |-
-    Key words:
+    ^(?=.{0,250}$).*(?:Key words:)
   - |-
     ^Subject:
 
@@ -252,11 +252,13 @@ bad_lines_patterns:
     ^(?=.{0,250}$).*(?:‡)
 
   # --- Legal Citations & Footnotes ---
-  # A numbered line that reads as a citing footnote, also as a list item ('- 12. See ...').
+  # A numbered line that reads as a citing footnote, also as a list item ('- 12. See Smith ...').
+  # 'See', 'Note' and 'cf' count when a source follows, not a pointer into the text itself
+  # ('See Figure 2', 'Note that ...', 'cf. Section 3').
   # A numbered list item as such is kept.
   - ^(?:-\s?)?\d{1,3}\b.*\bibid\b
   - |-
-    ^(?:-\s?)?\d{1,3}[.)]?\s?(?:see|note)\b
+    ^(?:-\s?)?\d{1,3}[.)]?\s?(?:see|note)\b(?!\.?\s+(?:that\b|the\b|also\s+the\b|fig|table|sect|chap|appendi|eq|above|below|part\b|p\.|pp\.))
   - |-
     ^(?:-\s?)?\d{1,3}.*supra note
   # The year after a number, as in a reporter or page citation: '435-37 (2017)', '1681x (2012)'.
@@ -265,7 +267,7 @@ bad_lines_patterns:
   - |-
     ^(?:-\s?)?\d{1,3}\b.*\d[a-z]?\s?\(\d{4}\)(?=\s*(?:[.;,:)(\]]|$))
   - |-
-    ^(?:-\s?)?\d{1,3}.*\bcf\b
+    ^(?:-\s?)?\d{1,3}.*\bcf\b(?!\.?\s+(?:that\b|the\b|also\s+the\b|fig|table|sect|chap|appendi|eq|above|below|part\b|p\.|pp\.))
   - |-
     ^(?:-\s?)?\d{1,3}[.)]?\s?(?-i:Id\.)
 
@@ -395,10 +397,10 @@ bad_lines_patterns:
   - ^[A-Z][a-z]+(?:,\s[A-Z][a-z]+)*(?:,\s(?:and\s)?[A-Z][a-z]+)*\.\s\d{4}\.
   # A citation by its author's initials, after a comma and before the year, in a note or a
   # garbled entry:
-  # 'Kim , J . (1998) . Mind ...'. Case matters, so that 'et al. (2016)' in running text does
-  # not count. Not the clean entry form 'Kim, J. (1998). Mind': whole lists are the reference
+  # 'Kim , J . (1998) . Mind ...', with the space before the full stop after the year. Running
+  # text ('Kim, J. (1998) argues', 'et al. (2016) consider') does not count. Not the clean entry form 'Kim, J. (1998). Mind': whole lists are the reference
   # step's work, and they must survive when that step is off.
-  - (?-i:^[^(]*,\s?(?:[A-Z]\s?\.\s?){1,4}\(\[?\d{4}[a-z]?\]?(?:\s+\d{4})?\)\s)
+  - (?-i:^[^(]*,\s?(?:[A-Z]\s?\.\s?){1,4}\(\[?\d{4}[a-z]?\]?(?:\s+\d{4})?\)\s+\.)
 
 # ============================================================
 # FOOTNOTE PATTERNS

@@ -460,6 +460,8 @@ class TestAuthorYearLineRule(unittest.TestCase):
             "Erasmus et al. (2020) use their account of interpretability to propose an alternative framework.",
             "The trial ended early. (2016) was a hard year for the lab and its funders.",
             "The rule was upheld in the U.S. (2019) and later in Canada, where the court followed it.",
+            "Kim, J. (1998) argues that scientific models represent counterfactual structure.",
+            "In the replication, Kim, J. (1998) was used as the baseline for every comparison.",
             "This was true of World War I. (1918) marks the end of that period in the textbooks.",
             # a clean entry is left to the reference step
             "Bokulich, A. (2011). How scientific models can explain. Synthese 180(1), 33-45.",
@@ -545,6 +547,12 @@ class TestMarkerRulesLengthLimit(unittest.TestCase):
         self.assertTrue(self._removed("x" * 249 + "©"))
         self.assertFalse(self._removed("x" * 250 + "©"))
         self.assertFalse(self._removed("The database has a field named Published online: " + "value " * 50))
+        for mark in ["correspondence: letters between the two", "Print Publication Date: as a field", "key words: as a field"]:
+            with self.subTest(mark=mark):
+                self.assertFalse(self._removed(self.PROSE + "The archive holds the " + mark + " and more."))
+        for line in ["Correspondence: Jane Doe, Department of Philosophy", "Print Publication Date: 2019", "Key words: models, data"]:
+            with self.subTest(line=line):
+                self.assertTrue(self._removed(line))
 
     def test_still_removes_short_boilerplate_lines(self):
         for line in [
@@ -628,6 +636,13 @@ class TestNumberedListItems(unittest.TestCase):
             "- 2. We compare COVID-19 (2020) with earlier outbreaks.",
             "3. We use the data from Phase 2 (2021) to validate the model.",
             "- 2. ID. The identifier is assigned before enrollment.",
+            "- 2. Note that the estimator is unbiased under random assignment.",
+            "- 3. See Figure 2 for the complete derivation.",
+            "- 3. See Table 4 and Section 2 for the full list.",
+            "3. See the appendix for details of the sample.",
+            "- 4. We compare the estimators (cf. Section 3) and report both bias and variance.",
+            "1. Experiment 2 (2020) replicated the result with a larger sample.",
+            "4. Figure 2 (2017) summarizes the cohort before we describe the intervention.",
         ]:
             with self.subTest(line=line):
                 self.assertFalse(self._removed(line))
@@ -639,9 +654,9 @@ class TestNumberedListItems(unittest.TestCase):
             "- 72. Id. at 12.",
             "- 73. Ibid., p. 14.",
             "- 140. Kiel Brennan-Marquez, Plausible Cause, 70 VAND. L. REV. 1249, 1280-97 (2017).",
-            "- 15. Cf. the discussion in Part II of this article.",
+            "- 15. Cf. Smith, at 12.",
             "15. But cf. Smith, at 12.",
-            "12 See Smith, at 14.", "- 3. Note that the court disagreed.", "12. Note 4 above.",
+            "12 See Smith, at 14.", "- 3. Note, The Right to Explanation, 34 Harv. L. Rev. 12.", "12. Note 4 above.",
             "100. Id. § 1691(d)(2)(B).",
             "91. Fair Credit Reporting Act, 84 Stat. 1127 (1970) (codified as amended at 15 U.S.C.).",
             "158. See, e.g., Leo Breiman, Statistical Modeling, 16 STAT. SCI. 199, 206 (2001); Lou et al.",
