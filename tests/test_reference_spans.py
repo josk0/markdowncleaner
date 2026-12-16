@@ -1206,3 +1206,51 @@ class TestWhatTheNewRulesMustNotDelete:
             + "".join(self.note(i) for i in range(151, 201))
         )
         assert find_reference_spans(text) == []
+
+    @staticmethod
+    def numbered(n: int, first: int = 1, what: str = "Voting rules") -> str:
+        return "\n".join(
+            f"{i}. Abbott, J. ({2000 + i % 20}). {what} {i}. Journal of Tests, 12(3): 123-145."
+            for i in range(first, first + n)
+        )
+
+    def test_entries_right_under_a_funding_heading_are_kept(self):
+        text = "## Funding\n\n" + self.numbered(32, what="Grant award")
+        assert find_reference_spans(text) == []
+
+    def test_a_running_head_does_not_join_notes_to_a_list(self):
+        def item(i: int) -> str:
+            date = "" if i <= 3 else f" ({2000 + i})."
+            return (
+                f"{i}. Abbott, J.{date} Committee voting rules and collective choice procedures with additional "
+                "archival commentary. Journal of Tests, 12(3): 123-145."
+            )
+
+        text = (
+            "References\n" + "\n".join(item(i) for i in range(1, 13)) + "\n\nReferences\n"
+            + "\n".join(item(i) for i in range(13, 21))
+        )
+        assert find_reference_spans(text) == []
+
+    def test_a_german_essay_after_citing_paragraphs_is_kept(self):
+        essay = "\n".join(
+            f"Becker, I. ({2000 + k}). Diese Deutung ist nicht haltbar, weil die Untersuchung die entscheidenden "
+            "Fragen nicht beantwortet und die Darstellung daher erneut geprüft werden muss; ausserdem ist der "
+            f"Zusammenhang mit den übrigen Ergebnissen nicht geklärt, wie die folgende Diskussion zeigt (p. {10 + k})."
+            for k in range(12)
+        )
+        sentence = (
+            "As Abbott (1990, p. 12) has shown, this is not the only interpretation, because that reading would not "
+            "explain why the result was disputed or which evidence was considered relevant. "
+        )
+        text = "\n\n".join((sentence * 3)[:500] for _ in range(5)) + "\n\n" + essay
+        assert find_reference_spans(text) == []
+
+    def test_many_running_heads_take_linear_time(self):
+        unit = "References\n" + self.B * 3
+        times = []
+        for n in (500, 2000):
+            start = time.perf_counter()
+            find_reference_spans(unit * n)
+            times.append(time.perf_counter() - start)
+        assert times[1] < 12 * times[0] + 0.5

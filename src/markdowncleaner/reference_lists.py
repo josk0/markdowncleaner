@@ -654,18 +654,23 @@ def _segments(text: str, a: int, b: int) -> list[tuple[int, int]]:
     """Cut ``[a, b)`` at the list and notes headings inside it.
 
     A list heading that follows another with no notes heading between does not cut: it
-    is a running head ("References" at the top of each page of the list)."""
+    is a running head ("References" at the top of each page of the list). It does cut
+    when the piece before it reads as notes by itself, so that what follows does not
+    make a list of them."""
     lists = set(_headings(_LIST_HEADING, text, a, b))
     others = set(_headings(_NOTES_HEADING, text, a + 1, b)) | set(_headings(_MIXED_HEADING, text, a + 1, b))
     bounds = [a]
     in_list = a in lists
+    last = a  # the heading before, also one that did not cut
     for cut in sorted((lists | others) - {a}):
         if cut in others:
             in_list = False
-        elif in_list:
+        elif in_list and not _is_notes(text, last, cut):
+            last = cut
             continue
         else:
             in_list = True
+        last = cut
         bounds.append(cut)
     bounds.append(b)
     return [(x, y) for x, y in zip(bounds, bounds[1:]) if y > x]
@@ -1148,21 +1153,25 @@ def _density_spans(text: str, md: _Markdown | None = None) -> list[tuple[int, in
                 # closing statement (funding, data availability): then what follows the
                 # statement is examined as the rest after a heading is.
                 i = bisect.bisect_left(stops, x)
-                strict = rest > 0
+                strict, closing = rest > 0, False
                 if (
                     i < len(stops)
                     and stops[i] < min(x + STEP, y, b)
                     and _CLOSING_STOP.match(text, stops[i], _line_end(text, stops[i]))
                 ):
-                    x, i, strict = stops[i], i + 1, True
+                    x, i, strict, closing = stops[i], i + 1, True, True
                 y_cut = min(y, b, stops[i] if i < len(stops) else y)
                 # Paragraphs of running text before the list stay. What follows them must then
                 # show entries: lines that cite without the words of running text do not.
                 after_prose = _skip_leading_prose(text, x, y_cut, md)
                 start = _skip_leading_text(text, after_prose, y_cut, md)
+                after_heading = min(md.starts[bisect.bisect_right(md.starts, x)], y_cut)
                 if strict and start == x:
                     # The heading that ended the list stays, also when entries follow it.
-                    start = min(md.starts[bisect.bisect_right(md.starts, x)], y_cut)
+                    start = after_heading
+                # Entries right under a closing heading are that section's own (a list of
+                # awards under "Funding"): a list of references follows a statement.
+                own = closing and not text[after_heading:start].strip()
                 # Clipped at fenced code first: what follows the code does not show that a
                 # heading before it belongs to the list.
                 fenced = md.first_fenced(start, y_cut)
@@ -1191,6 +1200,7 @@ def _density_spans(text: str, md: _Markdown | None = None) -> list[tuple[int, in
                 kept_len = y_cut - start
                 if (
                     y - x >= MIN_SPAN
+                    and not own
                     and (kept_len >= MIN_SPAN - STEP or (kept_len >= MIN_SPAN // 2 and _has_entries(text, start, y_cut)))
                     and not notes
                     and (after_prose == x or (_has_entries(text, start, y_cut) and _AUTHOR_FIRST.match(text, start)))
@@ -1203,7 +1213,13 @@ def _density_spans(text: str, md: _Markdown | None = None) -> list[tuple[int, in
                             and _shows_entries(text, start, y_cut)
                         )
                     )
-                    and not _reads_as_prose(text, start, y_cut, other_languages=not _shows_entries(text, start, y_cut))
+                    # What was set apart from text before it is tested in all languages.
+                    and not _reads_as_prose(
+                        text,
+                        start,
+                        y_cut,
+                        other_languages=strict or after_prose != x or not _shows_entries(text, start, y_cut),
+                    )
                 ):
                     if spans and spans[-1][1] == start:
                         spans[-1] = (spans[-1][0], y_cut)
