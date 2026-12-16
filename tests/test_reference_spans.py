@@ -100,6 +100,20 @@ class TestHeadedLists:
         text = "# Title\n\nSome body text.\n\n" + heading + "\n\n" + TWO + "## Appendix\n\nMore text.\n"
         assert find_reference_spans(text) == []
 
+    @pytest.mark.parametrize("heading", ["## Checking References", "## Checking References:", "## Missing References"])
+    @pytest.mark.parametrize(
+        "sentence",
+        [
+            "However, Smith (2020, pp. 12–14) found no errors in the sample of entries.",
+            "According to Abbott, J. K. (2001), editors rarely check them at all.",
+            "Smith, J. (2020) showed that this is not the case for the entries we checked.",
+            "In Abbott, J. (2001, p. 5) the same point is made about journals.",
+        ],
+    )
+    def test_a_sentence_that_cites_is_no_entry_under_a_phrase_that_ends_in_the_word(self, heading, sentence):
+        text = "# Title\n\nSome body text.\n\n" + heading + "\n\n" + sentence + "\n\n## Appendix\n\nMore text.\n"
+        assert find_reference_spans(text) == []
+
     def test_the_section_runs_to_the_next_heading_of_its_level_or_above(self):
         text = "# T\n\nBody.\n\n## References\n\n" + TWO + "### Further Reading\n\n" + TWO
         assert kept(text + "## Next\n\nText.\n") == "# T\n\nBody.\n\n## Next\n\nText.\n"

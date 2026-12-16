@@ -696,7 +696,9 @@ def _heading_spans(text: str, md: _Markdown) -> list[tuple[int, int]]:
         ):
             i += 1  # kept; a list heading inside it still owns its part
         elif not exact and not any(
-            _entry_starts(text, md.starts[k], a, b) for k in range(i + 1, min(j, i + 60)) if md.lines[k].strip()
+            _entry_under_heading(text, md.starts[k], min(md.starts[k + 1], b), a, b)
+            for k in range(i + 1, min(j, i + 60))
+            if md.lines[k].strip()
         ):
             i += 1  # "Checking References": a phrase that ends in the word, and no entry under it
         else:
@@ -736,6 +738,16 @@ def _reads_as_sentence(text: str, ls: int, le: int, a: int) -> bool:
     them that a year or a page cited in it does not make it one."""
     n = sum(1 for _ in _PROSE_WORD_ANY_CASE.finditer(text, ls, le))
     return n >= 3 or (n >= 1 and not _entry_line(text, ls, le, a))
+
+
+def _entry_under_heading(text: str, ls: int, le: int, a: int, hi: int) -> bool:
+    """Whether an entry starts on the line ``text[ls:le]`` of the section ``[a, hi)``, and
+    not a sentence that cites ("However, Abbott (2020, pp. 12–14) found no errors.")."""
+    return (
+        not _PROSE_OPENER.match(text, ls, le)
+        and _entry_starts(text, ls, a, hi)
+        and not _reads_as_sentence(text, ls, le, a)
+    )
 
 
 def _skip_leading_text(text: str, x: int, y: int, md: _Markdown) -> int:
