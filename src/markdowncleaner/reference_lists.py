@@ -828,7 +828,13 @@ def _entries_follow(text: str, md: _Markdown, i: int, j: int, a: int, b: int) ->
 
 def _heads_the_list(text: str, k: int, x: int, y: int, md: _Markdown) -> bool:
     """Whether the list goes on under the heading on line ``k - 1``: one of the first three
-    lines of text after it resumes the list, with no sentence before."""
+    lines of text after it resumes the list, with no sentence or other plain text before."""
+    def cites(lo: int, hi: int) -> bool:
+        return bool(_YEAR.search(text, lo, hi) or _CUE.search(text, lo, hi) or _INITIAL.search(text, lo, hi))
+
+    # A heading that is itself a piece of an entry (a year, a page range) is no title.
+    hs = md.starts[k - 1]
+    title = not cites(hs, min(md.starts[k], hs + _LONG_LINE))
     seen = 0
     while seen < 3 and k < len(md.lines) and md.starts[k] < y:
         ls, le = md.starts[k], min(md.starts[k + 1], len(text))
@@ -840,8 +846,9 @@ def _heads_the_list(text: str, k: int, x: int, y: int, md: _Markdown) -> bool:
         seen += 1
         if _resumes_list(text, ls, le, x, y):
             return True
-        if _reads_as_sentence(text, ls, min(le, ls + _LONG_LINE), x):
-            return False
+        end = min(le, ls + _LONG_LINE)
+        if _reads_as_sentence(text, ls, end, x) or (title and not cites(ls, end)):
+            return False  # a sentence, or under a title a line with no sign of a citation
     return False
 
 
@@ -873,7 +880,11 @@ def _skip_leading_text(text: str, x: int, y: int, md: _Markdown) -> int:
                 return ls
             start, skipping, under_title = le, True, True
             continue
-        if under_title and (_PROSE_OPENER.match(text, ls, le) or _reads_as_sentence(text, ls, le, x)):
+        if (
+            under_title
+            and (_PROSE_OPENER.match(text, ls, le) or _reads_as_sentence(text, ls, le, x))
+            and not _entry_under_heading(text, ls, le, x, y)
+        ):
             start = le  # a sentence of the title's text, also when it cites
             continue
         if _entry_starts(text, ls, x) or not _reads_as_sentence(text, ls, le, x) and _entry_line(text, ls, le, x):

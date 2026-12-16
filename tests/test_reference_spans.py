@@ -473,6 +473,15 @@ class TestReviewRound2:
         text = intro + "\n" + self.R
         assert kept(text).startswith(intro) and "A title" not in kept(text)
 
+    @pytest.mark.parametrize("surname", ["Abbott", "First", "Still", "Now", "For"])
+    def test_a_title_and_a_plain_sentence_stay_whatever_the_surnames_in_the_list(self, surname):
+        intro = "# Jane Doe\n\nShe teaches philosophy and works on committees.\n"
+        rows = "".join(
+            f"{surname}, M. B. ({1970 + i}). A study of committees, part {i}. Journal of Things, {i + 1}(2), {100 + i}–{120 + i}.\n"
+            for i in range(40)
+        )
+        assert kept(intro + "\n" + rows) == intro
+
     def test_headings_that_follow_one_another_go_with_the_list(self):
         assert kept("## Publications\n\n### Journal Articles\n\n" + self.R) == ""
 
