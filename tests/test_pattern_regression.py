@@ -440,6 +440,39 @@ class TestBadLinesPatterns(unittest.TestCase):
         self.assertNotIn("MA 02115", result)
 
 
+class TestAuthorYearLineRule(unittest.TestCase):
+    """The author-year rule takes an entry ('Kim, J. (1998). ...'), not prose that cites."""
+
+    def setUp(self):
+        self.cleaner = MarkdownCleaner()
+
+    def _removed(self, line):
+        return self.cleaner._remove_whole_lines(line, self.cleaner.patterns.bad_lines_patterns) == ""
+
+    def test_keeps_paragraphs_that_cite_with_et_al(self):
+        for line in [
+            "In contrast to training-set attacks, Cadamuro et al. (2016) consider the task of taking an incorrect test prediction and finding a small set of training points.",
+            "We note that the original method of Agarwal et al. (2016) dealt only with generalized linear models.",
+            "The other option, and most influentially proposed by Ribeiro et al . (2016) in their approach, is to sample.",
+            "Erasmus et al. (2020) use their account of interpretability to propose an alternative framework.",
+            "The trial ended early. (2016) was a hard year for the lab and its funders.",
+        ]:
+            with self.subTest(line=line):
+                self.assertFalse(self._removed(line))
+
+    def test_removes_entries_and_notes_that_cite(self):
+        for line in [
+            "Bokulich, A. (2011). How scientific models can explain. Synthese 180(1), 33-45.",
+            "- 15 Bokulich , A . (2011) . How scientific models can explain . Synthese 180 (1) , 33 - 45 .",
+            "- 11 Hempel , C . G . &amp; Oppenheim , P. P. (1948) . Studies in the logic of explanation .",
+            "Salmon, W. C. (1984). Scientific explanation and the causal structure of the world.",
+            "Kaminski, M. E. (2019a). The right to explanation, explained. Berkeley Technology Law Journal.",
+            "- 22 A related question is asked by Zednik , C . (2019) . Solving the black box problem.",
+        ]:
+            with self.subTest(line=line):
+                self.assertTrue(self._removed(line))
+
+
 class TestBadInlinePatterns(unittest.TestCase):
     """Tests for bad_inline_patterns - patterns removed from within lines."""
 

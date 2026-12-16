@@ -360,7 +360,9 @@ bad_lines_patterns:
 
   # --- Bibliography Patterns ---
   - ^[A-Z][a-z]+(?:,\s[A-Z][a-z]+)*(?:,\s(?:and\s)?[A-Z][a-z]+)*\.\s\d{4}\.
-  - ^([^(]+)\.\s+\((\[?\d{4}\]?(?:\s+\d{4})?)\)\s+(.+)$
+  # An entry by its author's initial before the year: 'Kim, J. (1998) ...'. Case matters,
+  # so that 'et al. (2016)' in running text does not count.
+  - (?-i:^[^(]*\b[A-Z]\s?\.\s+\(\[?\d{4}[a-z]?\]?(?:\s+\d{4})?\)[\s.,:])
 
 # ============================================================
 # FOOTNOTE PATTERNS
