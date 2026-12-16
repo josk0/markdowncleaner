@@ -854,11 +854,11 @@ def _heads_the_list(text: str, k: int, x: int, y: int, md: _Markdown) -> bool:
         if not text[ls:le].strip():
             continue
         if ls in md.heading_at:
-            # Headings that follow one another are decided together; a long run of them
-            # is a list whose entries the converter made headings, or no list at all.
+            # Headings that follow one another are decided together, up to a few: a
+            # longer run shows nothing, and looking through it costs time.
             headings += 1
             if headings > 3:
-                return not title
+                return False
             continue
         seen += 1
         if _resumes_list(text, ls, le, x, y):
@@ -897,12 +897,14 @@ def _skip_leading_text(text: str, x: int, y: int, md: _Markdown) -> int:
                 return ls
             start, skipping, under_title = le, True, True
             continue
-        if (
-            under_title
-            and (_PROSE_OPENER.match(text, ls, le) or _reads_as_sentence(text, ls, le, x))
-            and not _entry_under_heading(text, ls, le, x, y)
+        if under_title and (
+            _reads_as_sentence(text, ls, le, x)
+            or (_PROSE_OPENER.match(text, ls, le) and not _SURNAME_AND_INITIAL.match(text, ls, le))
         ):
-            start = le  # a sentence of the title's text, also when it cites
+            # A sentence of the title's text, also when it cites or opens with a name and a
+            # year ("Abbott, J. (2001): We have not ..."). An entry whose title reads as a
+            # sentence is left with it: the cheaper mistake.
+            start = le
             continue
         if _entry_starts(text, ls, x) or not _reads_as_sentence(text, ls, le, x) and _entry_line(text, ls, le, x):
             break
@@ -966,21 +968,20 @@ def _cut_at_headings(text: str, x: int, y: int, md: _Markdown) -> int:
 
 
 _CONTINUES = re.compile(r"\s*[,;:.)\]]")
-_CONTINUES_IN_WORDS = re.compile(r"\s*[a-z]")
 
 
 def _list_goes_on(text: str, pos: int) -> bool:
     """Whether the line that ends at ``pos`` is a fragment of an entry, not a heading: the
-    next line opens with the punctuation that continues an entry (", 10(3): 200–"), or
-    with a lower-case word and an entry starts right after it ("and Theory, 4: 12–30."),
-    and what follows still reads as a reference list, with years as often as in one and
-    not as running text."""
+    next line opens with the punctuation that continues an entry (", 10(3): 200–"), and
+    what follows still reads as a reference list, with years as often as in one and not
+    as running text. A next line that opens with a lower-case word is not enough: body
+    text under a real heading can ("pH fell during storage.")."""
     end = min(len(text), pos + WINDOW)
-    if not _CONTINUES.match(text, pos, end):
-        m = _CONTINUES_IN_WORDS.match(text, pos, end)
-        if not m or not _entry_starts(text, _line_end(text, m.end() - 1), max(0, pos - WINDOW)):
-            return False
-    return sum(1 for _ in _YEAR.finditer(text, pos, end)) >= MIN_FLAGGED and not _reads_as_prose(text, pos, end)
+    return (
+        bool(_CONTINUES.match(text, pos, end))
+        and sum(1 for _ in _YEAR.finditer(text, pos, end)) >= MIN_FLAGGED
+        and not _reads_as_prose(text, pos, end)
+    )
 
 
 def _density_spans(text: str, md: _Markdown | None = None) -> list[tuple[int, int]]:

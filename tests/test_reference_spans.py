@@ -502,6 +502,26 @@ class TestReviewRound2:
         text = "# T\n\nBody.\n\n## References and Notes\n\n" + notes + "\n## Next\n\nText.\n"
         assert find_reference_spans(text) == []
 
+    REFS = "".join(f"Durand, J. ({1940 + i}). A study of voting. Journal of Things, 12(3): 45–67.\n" for i in range(40))
+
+    def test_a_run_of_headings_with_years_before_a_sentence_is_kept(self):
+        intro = (
+            "# Archive survey 2020\n\n## Scope\n\n### Sources\n\n#### Revisions\n\n"
+            "##### Revised inventory (2024)\n\nThis is what we have learned from the archive.\n"
+        )
+        assert kept(intro + "\n" + self.REFS).startswith(intro)
+
+    def test_a_plain_heading_before_text_that_opens_in_lower_case_ends_the_list(self):
+        text = self.REFS + "\nDiscussion\n\npH fell during storage.\n\n" + self.REFS.replace("(19", "(20")
+        assert "Discussion\n\npH fell during storage.\n" in kept(text)
+
+    def test_a_speaker_label_with_a_year_under_a_title_is_text(self):
+        intro = (
+            "# Interview transcripts\n\nWe compared two accounts.\n"
+            "Abbott, J. (2001): We have not received the records that were promised.\n"
+        )
+        assert kept(intro + "\n" + self.REFS).startswith(intro)
+
     def test_headings_that_follow_one_another_go_with_the_list(self):
         assert kept("## Publications\n\n### Journal Articles\n\n" + self.R) == ""
 
@@ -576,7 +596,7 @@ class TestLoneWordsInAList:
     """A converter can put a fragment of a title on a line of its own, between blank lines."""
 
     @pytest.mark.parametrize("word", ["Methodology", "Results", "Discussion", "Index"])
-    @pytest.mark.parametrize("rest", [", 10(3): 200–211.", ": A Reader, Oxford: Some Press.", ". Oxford: Some Press, 2001.", "and Theory, 4: 12–30."])
+    @pytest.mark.parametrize("rest", [", 10(3): 200–211.", ": A Reader, Oxford: Some Press.", ". Oxford: Some Press, 2001."])
     def test_a_title_fragment_that_reads_as_a_section_name_does_not_end_the_list(self, word, rest):
         rows = entries(15) + f"\n\n{word}\n\n{rest}\n\n" + entries(15, 15)
         text = "# T\n\n" + body(3000) + "\n\n" + rows + "\n"
