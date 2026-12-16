@@ -321,7 +321,8 @@ class TestMarkdownCleaner(unittest.TestCase):
             f.write(test_content)
 
         # Clean the file
-        output_file = self.cleaner.clean_markdown_file(test_file, self.test_dir)
+        output_file = self.cleaner.clean_markdown_file(test_file, self.test_dir / "cleaned")
+        self.assertEqual(output_file, self.test_dir / "cleaned" / "test.md")
 
         # Verify output exists
         self.assertTrue(output_file.exists())

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Changed
+- **The input file is no longer overwritten by default.** `markdowncleaner paper.md -o paper.md` and `--output-dir` set to the input's own folder replaced the original with the cleaned text. `clean_markdown_file` now raises `ValueError` when the output is the input file (also through a relative path or a link), and the CLI exits with status 1. To clean in place, pass `overwrite=True` or `--overwrite`
+
 ### Fixed
 - **Section patterns match the whole heading.** The default `sections_to_remove` patterns matched anywhere in a heading, so `Funding` removed a section titled `Funding Mechanisms for Public Research`, `Contents` removed `Contents of the Archive`, and `Index` removed `The Consumer Price Index`. Each name now matches only a heading that consists of it, with an optional section number (`6. Funding`, `VII. References`) and a closing `.` or `:`. Named variants are still removed: `Funding information`, `Acknowledgements and Funding`, `Selected References`, `Notes and References`, `Annotated Bibliography`, `Subject Index`, `List of Contributors`, `Preface to the Second Edition`. A heading with other words around a name is kept (`Checking References`, `Annotated Bibliography of Sources`). Custom patterns are matched as before
 - **A hyphenated heading no longer removes its section.** One rule removed every section whose heading was a single hyphenated token, meant for DOI fragments: it deleted sections titled `Sense-Data`, `COVID-19` or `Cost-Benefit`, and the text after a stray ID heading. The rule is gone. A heading that is a DOI or ISBN tail (`## s11023-010-9191-1`) or the tail of a perma.cc link (`## GKW2-KN8T].`) loses only its own line

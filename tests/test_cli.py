@@ -82,6 +82,62 @@ class TestCLI(unittest.TestCase):
         # Verify content was cleaned (actual cleaning logic is tested elsewhere)
         self.assertTrue(os.path.getsize(output_files[0]) > 0)
 
+    ORIGINAL = "# Title\n\n" + "A sentence that is long enough to be kept by the cleaner, with words to spare. " * 2 + "\n\n## Acknowledgements\n\nThanks to all.\n"
+
+    def _input(self):
+        f = self.test_dir / "paper.md"
+        f.write_text(self.ORIGINAL, encoding="utf-8")
+        return f
+
+    def test_main_refuses_to_overwrite_the_input_with_output(self):
+        f = self._input()
+        self.assertEqual(main([str(f), "-o", str(f)]), 1)
+        self.assertEqual(f.read_text(encoding="utf-8"), self.ORIGINAL)
+
+    def test_main_refuses_to_overwrite_the_input_with_output_dir(self):
+        f = self._input()
+        self.assertEqual(main([str(f), "--output-dir", str(self.test_dir)]), 1)
+        self.assertEqual(f.read_text(encoding="utf-8"), self.ORIGINAL)
+
+    def test_main_refuses_a_relative_path_to_the_input(self):
+        f = self._input()
+        (self.test_dir / "sub").mkdir()
+        self.assertEqual(main([str(f), "-o", str(self.test_dir / "sub" / ".." / "paper.md")]), 1)
+        self.assertEqual(f.read_text(encoding="utf-8"), self.ORIGINAL)
+
+    def test_main_refuses_a_symlink_to_the_input(self):
+        f = self._input()
+        link = self.test_dir / "link.md"
+        os.symlink(f, link)
+        self.assertEqual(main([str(f), "-o", str(link)]), 1)
+        self.assertEqual(f.read_text(encoding="utf-8"), self.ORIGINAL)
+
+    def test_main_overwrites_the_input_with_the_flag(self):
+        f = self._input()
+        self.assertEqual(main([str(f), "-o", str(f), "--overwrite"]), 0)
+        cleaned = f.read_text(encoding="utf-8")
+        self.assertNotIn("Acknowledgements", cleaned)
+        self.assertIn("A sentence that is long enough", cleaned)
+
+    def test_library_refuses_to_overwrite_unless_asked(self):
+        from markdowncleaner import MarkdownCleaner
+        f = self._input()
+        cleaner = MarkdownCleaner()
+        with self.assertRaises(ValueError):
+            cleaner.clean_markdown_file(f, output_path=self.test_dir)
+        with self.assertRaises(ValueError):
+            cleaner.clean_markdown_file(f, output_file=f)
+        self.assertEqual(f.read_text(encoding="utf-8"), self.ORIGINAL)
+        self.assertEqual(cleaner.clean_markdown_file(f, output_file=f, overwrite=True), f)
+        self.assertNotIn("Acknowledgements", f.read_text(encoding="utf-8"))
+
+    def test_another_existing_output_file_is_still_replaced(self):
+        f = self._input()
+        out = self.test_dir / "out.md"
+        out.write_text("old", encoding="utf-8")
+        self.assertEqual(main([str(f), "-o", str(out)]), 0)
+        self.assertNotEqual(out.read_text(encoding="utf-8"), "old")
+
     def test_main_error_nonexistent_file(self):
         # Test with nonexistent file
         exit_code = main(['nonexistent_file.md'])

@@ -37,6 +37,12 @@ def parse_args(args: Optional[List[str]] = None) -> argparse.Namespace:
     )
 
     parser.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="Allow the output to replace the input file (refused by default)"
+    )
+
+    parser.add_argument(
         "--config",
         type=Path,
         help="Path to custom YAML configuration file with cleaning patterns"
@@ -165,7 +171,8 @@ def main(args: Optional[List[str]] = None) -> int:
         output_file = cleaner.clean_markdown_file(
             input_file=parsed_args.input_file,
             output_path=parsed_args.output_dir,
-            output_file=parsed_args.output
+            output_file=parsed_args.output,
+            overwrite=parsed_args.overwrite
         )
         print(f"Cleaned markdown saved to: {output_file}")
         return 0

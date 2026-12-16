@@ -2,6 +2,7 @@ from pathlib import Path
 from dataclasses import dataclass
 from typing import Pattern, Optional
 import logging
+import os
 import re
 import ftfy
 from markdowncleaner.config.loader import get_default_patterns, CleaningPatterns
@@ -74,7 +75,8 @@ class MarkdownCleaner:
     def clean_markdown_file(self,
                             input_file: Path,
                             output_path: Optional[Path] = None,
-                            output_file: Optional[Path | str] = None) -> Path:
+                            output_file: Optional[Path | str] = None,
+                            overwrite: bool = False) -> Path:
         """
         Clean a markdown file using the configured patterns.
 
@@ -82,10 +84,30 @@ class MarkdownCleaner:
             input_file: Path to the input markdown file
             output_path: Optional directory to save the cleaned file
             output_file: Optional path to save the cleaned file directly (overrides output_path)
+            overwrite: Allow the output to replace the input file (default: False)
 
         Returns:
             Path: The path to the cleaned output file
+
+        Raises:
+            ValueError: If the output would replace the input file and overwrite is False
         """
+        input_file = Path(input_file)
+        if output_file is not None:
+            cleaned_filepath = Path(output_file)
+        elif output_path is not None:
+            cleaned_filepath = Path(output_path) / input_file.name
+        else:  # both output_path and output_file are None
+            # Generate a new filename with "_cleaned" suffix
+            cleaned_filepath = input_file.parent / f"{input_file.stem}_cleaned{input_file.suffix}"
+
+        # Cleaning cannot be undone: the original is replaced only on request
+        if not overwrite and self._same_file(input_file, cleaned_filepath):
+            raise ValueError(
+                f"The output would overwrite the input file {input_file}. Choose another output, "
+                "or allow it with overwrite=True (--overwrite on the command line)."
+            )
+
         # Read the content of the input file
         with open(input_file, 'r', encoding='utf-8') as file:
             cleaned_content = file.read()
@@ -93,19 +115,6 @@ class MarkdownCleaner:
         # Apply cleaning operations
         cleaned_content = self.clean_markdown_string(cleaned_content)
 
-        if output_file is not None:
-            cleaned_filepath = Path(output_file)
-            # Ensure parent directory exists
-            cleaned_filepath.parent.mkdir(parents=True, exist_ok=True)
-        elif output_path is not None:
-            # Determine the output filepath
-            output_path.mkdir(parents=True, exist_ok=True)
-            cleaned_filepath = output_path / input_file.name
-        else:  # both output_path and output_file are None
-            # Generate a new filename with "_cleaned" suffix
-            cleaned_filename = f"{input_file.stem}_cleaned{input_file.suffix}"
-            cleaned_filepath = input_file.parent / cleaned_filename
-        # Ensure parent directory exists (might be unnecessary if same as input, but added for safety)
         cleaned_filepath.parent.mkdir(parents=True, exist_ok=True)
 
         # Write the cleaned content
@@ -115,6 +124,14 @@ class MarkdownCleaner:
         _logger.info(f"Cleaned file saved to: {cleaned_filepath}")
 
         return cleaned_filepath
+
+    @staticmethod
+    def _same_file(a: Path, b: Path) -> bool:
+        """True if both paths name one file (through '..', a symlink or a hard link)."""
+        try:
+            return os.path.samefile(a, b)
+        except OSError:  # one of them does not exist
+            return a.resolve() == b.resolve()
 
     def clean_markdown_string(self, content: str) -> str:
         """Apply all cleaning operations to the content."""
