@@ -1,3 +1,5 @@
+import time
+import re
 import unittest
 from pathlib import Path
 import tempfile
@@ -384,6 +386,16 @@ class TestInlineStepsLeaveCodeAlone(unittest.TestCase):
         text = f"{self.PROSE} (see `scores[12]` for details) and more text after it to the end.\n"
         self.assertIn("`scores[12]`", self.cleaner.clean_markdown_string(text))
 
+    def test_a_custom_pattern_that_starts_inside_a_placeholder_leaves_the_code(self):
+        # '\S\.\d+' can match from the last character of a code placeholder: the code
+        # must still come back, and no placeholder character may be left in the text
+        self.cleaner.options.remove_footnotes_in_text = False
+        self.cleaner.patterns.bad_inline_patterns.append(re.compile(r'\S\.\d+'))
+        text = f"{self.PROSE}. Use `x`.12 and then go on with the rest of the procedure here.\n"
+        result = self.cleaner.clean_markdown_string(text)
+        self.assertIn("`x`", result)
+        self.assertFalse(any(0xE000 <= ord(ch) <= 0xF8FF for ch in result))
+
     def test_a_pattern_that_crosses_lines_does_not_take_a_code_block(self):
         code = "```python\nscores[12]\n```"
         text = f"{self.PROSE} \\footnote{{Comment before the listing.\n\n{code}\n\n}} and more text after it.\n"
@@ -595,3 +607,18 @@ class TestReviewFixes(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestSpeedOnLongLines(unittest.TestCase):
+    """Converters such as docling write a paragraph as one line. A pattern whose time grows with
+    the square of the line length makes such files slow: two former line rules took 3 s on one
+    20,000-character line, now 0.01 s."""
+
+    def test_a_long_line_is_cleaned_quickly(self):
+        unit = ("Smith, J. (2001) argues that the data (see Table 2) are, e.g., 3.14 or 12/5 of all; "
+                "cf. http://x.org/a/b and its rights reserved. ")
+        line = (unit * (50_000 // len(unit) + 1))[:50_000]
+        cleaner = MarkdownCleaner()
+        start = time.perf_counter()
+        cleaner.clean_markdown_string(f"# Title\n\n{line}\n")
+        self.assertLess(time.perf_counter() - start, 1.0)

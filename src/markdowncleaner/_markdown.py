@@ -86,6 +86,14 @@ def _mask_code(text: str) -> tuple[str, list[str], str]:
     return ''.join(masked), pieces, pattern
 
 
+def _placeholder_chars(pattern: str) -> "re.Pattern[str] | None":
+    """A regex that finds any character of a placeholder of _mask_code (None if none was made)."""
+    if not pattern:
+        return None
+    base = ord(pattern[0])
+    return re.compile(f'[{chr(base)}-{chr(base + 17)}]')
+
+
 def _unmask_code(text: str, pieces: list[str], pattern: str) -> str:
     """Put the code pieces of _mask_code back."""
     if not pieces:

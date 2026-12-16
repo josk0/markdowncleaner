@@ -9,7 +9,7 @@ from markdowncleaner.config.loader import get_default_patterns, CleaningPatterns
 from markdowncleaner.reference_lists import find_reference_spans
 from markdowncleaner._markdown import (  # noqa: F401  (re-exported)
     _ATX_HEADING_REGEX, _ATX_CLOSING_REGEX, _CODE_FENCE_REGEX, _fence_mask, _heading_levels,
-    _mask_code, _unmask_code,
+    _mask_code, _unmask_code, _placeholder_chars,
 )
 
 _logger = logging.getLogger(__name__)
@@ -175,19 +175,22 @@ class MarkdownCleaner:
         # The three inline steps leave code alone: fenced blocks and inline code spans
         # are set aside and put back afterwards.
         content, code_pieces, code_pattern = _mask_code(content)
+        # Any character of a placeholder: a match that takes one is left whole, so that no
+        # pattern removes code or a part of its placeholder
+        keep = _placeholder_chars(code_pattern)
 
         # Replace strings for string
         if self.options.replace_within_lines:
             for k, v in self.patterns.replacements.items():
-                content = self._replace_within_lines(content, k, v, keep=code_pattern[:1])
+                content = self._replace_within_lines(content, k, v, keep=keep)
 
         # Replace footnote pattern (numbers at end of sentence) with '. '
         if self.options.remove_footnotes_in_text:
-            content = self._replace_within_lines(content, self.patterns.footnote_patterns, '. ', keep=code_pattern[:1])
+            content = self._replace_within_lines(content, self.patterns.footnote_patterns, '. ', keep=keep)
 
         # Remove remaining unwanted inline patterns (some may have been replaced by replacements)
         if self.options.remove_within_lines:
-            content = self._replace_within_lines(content, self.patterns.bad_inline_patterns, '', keep=code_pattern[:1])
+            content = self._replace_within_lines(content, self.patterns.bad_inline_patterns, '', keep=keep)
 
         content = _unmask_code(content, code_pieces, code_pattern)
 
@@ -236,7 +239,7 @@ class MarkdownCleaner:
         return text
 
     def _replace_within_lines(self, text: str, patterns: str | Pattern | list[str | Pattern], replacement: str = '',
-                              keep: str = '') -> str:
+                              keep: Optional[Pattern] = None) -> str:
         """
         Removes multiple patterns from text, applying them sequentially.
 
@@ -244,8 +247,9 @@ class MarkdownCleaner:
             text (str): Input text to clean
             patterns (str | Pattern | list): Single regex pattern or list of regex patterns to remove
             replacement (str, optional): String to replace the matched patterns with. Defaults to ''.
-            keep (str, optional): A match that contains this string is left as it is. Used for the
-                placeholders of code, so that no pattern removes code along with its match.
+            keep (Pattern, optional): A match in which this pattern finds something is left as it
+                is. Used for the placeholders of code, so that no pattern removes code along with
+                its match.
 
         Returns:
             str: Text with all patterns removed or replaced
@@ -260,9 +264,9 @@ class MarkdownCleaner:
             if isinstance(pattern, str):
                 pattern = re.compile(pattern)
 
-            if keep and keep in cleaned_text:
+            if keep is not None and keep.search(cleaned_text):
                 cleaned_text = pattern.sub(
-                    lambda m: m.group(0) if keep in m.group(0) else m.expand(replacement), cleaned_text)
+                    lambda m: m.group(0) if keep.search(m.group(0)) else m.expand(replacement), cleaned_text)
             else:
                 cleaned_text = pattern.sub(replacement, cleaned_text)
         return cleaned_text
