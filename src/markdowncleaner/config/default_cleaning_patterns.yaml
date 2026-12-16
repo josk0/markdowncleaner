@@ -5,94 +5,95 @@
 sections_to_remove:
   # A name matches the whole heading: 'Funding' removes '## Funding' and '## 6. Funding:',
   # but not '## Funding Mechanisms'. Each pattern has the same frame: an optional section
-  # number (7, 7., VII.) before the name and an optional '.' or ':' after it.
+  # number (7, 7., VII.) before the name and an optional '.' or ':' after it. A roman number
+  # needs capitals and its '.' or ')', so that 'Civil Notes' is not read as one.
   # --- References & Bibliography ---
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?(?:Selected\s+)?References[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?(?:Selected\s+)?References[.:]?$
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Notes\s+and\s+References[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Notes\s+and\s+References[.:]?$
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?(?:Select(?:ed)?\s+|Annotated\s+)?Bibliography[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?(?:Select(?:ed)?\s+|Annotated\s+)?Bibliography[.:]?$
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Works\s+Cited[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Works\s+Cited[.:]?$
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Notes[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Notes[.:]?$
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Endnotes[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Endnotes[.:]?$
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?(?:(?:Subject|Name|Author|General)\s+)?Index[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?(?:(?:Subject|Name|Author|General)\s+)?Index[.:]?$
 
   # --- Academic Boilerplate ---
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Acknowledge?ments?[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Acknowledge?ments?[.:]?$
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Acknowledge?ments?\s+and\s+Funding[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Acknowledge?ments?\s+and\s+Funding[.:]?$
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Funding\s+and\s+Acknowledge?ments?[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Funding\s+and\s+Acknowledge?ments?[.:]?$
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Declaration\s+of\s+Competing\s+Interests?[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Declaration\s+of\s+Competing\s+Interests?[.:]?$
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Declaration\s+of\s+Conflicting\s+Interests?[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Declaration\s+of\s+Conflicting\s+Interests?[.:]?$
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Compliance\s+with\s+Ethical\s+Standards[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Compliance\s+with\s+Ethical\s+Standards[.:]?$
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Funding(?:\s+(?:information|statement|sources))?[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Funding(?:\s+(?:information|statement|sources))?[.:]?$
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Credit\s+authorship\s+contribution\s+statement[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Credit\s+authorship\s+contribution\s+statement[.:]?$
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Disclosure\s+statement[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Disclosure\s+statement[.:]?$
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?ORCID(?:\s+iDs?)?[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?ORCID(?:\s+iDs?)?[.:]?$
 
   # --- Author Info ---
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Author(?:s|['’]s|s['’])?\s+Notes?[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Author(?:s|['’]s|s['’])?\s+Notes?[.:]?$
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Author\s+Biograph(?:y|ies)[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Author\s+Biograph(?:y|ies)[.:]?$
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?About\s+the\s+authors?[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?About\s+the\s+authors?[.:]?$
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Corresponding\s+authors?[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Corresponding\s+authors?[.:]?$
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?(?:(?:List\s+of|Notes\s+on|About\s+the)\s+)?Contributors[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?(?:(?:List\s+of|Notes\s+on|About\s+the)\s+)?Contributors[.:]?$
 
   # --- Table of Contents & Lists ---
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?(?:Table\s+of\s+)?Contents[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?(?:Table\s+of\s+)?Contents[.:]?$
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?List\s+of\s+(?:Figures|Tables|Illustrations|Key\s+Terms)[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?List\s+of\s+(?:Figures|Tables|Illustrations|Key\s+Terms)[.:]?$
 
   # --- Metadata & Keywords ---
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Keywords[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Keywords[.:]?$
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Correspondence[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Correspondence[.:]?$
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Research\s+Article[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Research\s+Article[.:]?$
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?ACM\s?Reference\s?Format[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?ACM\s?Reference\s?Format[.:]?$
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?CCS\s+Concepts[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?CCS\s+Concepts[.:]?$
 
   # --- Publisher-Specific ---
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Oxford\s+Scholarship\s+Online[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Oxford\s+Scholarship\s+Online[.:]?$
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?University\s+Press\s+Scholarship\s+Online[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?University\s+Press\s+Scholarship\s+Online[.:]?$
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Licen[sc]e[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Licen[sc]e[.:]?$
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Dedication[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Dedication[.:]?$
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Citing\s+this\s+paper[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Citing\s+this\s+paper[.:]?$
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?General\s+rights[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?General\s+rights[.:]?$
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?PLEASE\s+SCROLL\s+DOWN\s+FOR\s+ARTICLE[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?PLEASE\s+SCROLL\s+DOWN\s+FOR\s+ARTICLE[.:]?$
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Preface(?:\s+to\s+the\s+.+\s+edition)?[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Preface(?:\s+to\s+the\s+.+\s+edition)?[.:]?$
   - |-
-    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Note\s+on\s+sources[.:]?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Note\s+on\s+sources[.:]?$
 
   # --- Headings that carry text after the name ---
   - |-
@@ -350,9 +351,10 @@ bad_lines_patterns:
 
   # --- Heading Artifacts ---
   # A stray ID that the converter set as a heading; the text under it stays.
-  # DOI or ISBN tail: three or more hyphenated groups, two of them digits only (s11023-010-9191-1)
+  # DOI or ISBN tail: four or more hyphenated groups of digits; the first may open with a
+  # letter, the last may be a letter (s11023-010-9191-1, 978-0-19-880525-1). A date has three.
   - |-
-    ^#{1,6}\s+(?=\S*\b\d+-(?:\S*-)?\d+\b)[A-Za-z0-9]+(?:-[A-Za-z0-9]+){2,}[\].]*$
+    ^#{1,6}\s+[a-z]{0,3}\d+(?:-\d+){2,}-[0-9a-z]{1,2}[\].]*$
   # Tail of a perma.cc link: GKW2-KN8T]
   - |-
     ^#{1,6}\s+(?-i:[A-Z0-9]{4}-[A-Z0-9]{4})\]\.?$
@@ -388,11 +390,12 @@ bad_lines_patterns:
 
   # --- Bibliography Patterns ---
   - ^[A-Z][a-z]+(?:,\s[A-Z][a-z]+)*(?:,\s(?:and\s)?[A-Z][a-z]+)*\.\s\d{4}\.
-  # A citation by its author's initial before the year, in a note or a garbled entry:
+  # A citation by its author's initials, after a comma and before the year, in a note or a
+  # garbled entry:
   # 'Kim , J . (1998) . Mind ...'. Case matters, so that 'et al. (2016)' in running text does
   # not count. Not the clean entry form 'Kim, J. (1998). Mind': whole lists are the reference
   # step's work, and they must survive when that step is off.
-  - (?-i:^[^(]*\b[A-Z]\s?\.\s+\(\[?\d{4}[a-z]?\]?(?:\s+\d{4})?\)\s)
+  - (?-i:^[^(]*,\s?(?:[A-Z]\s?\.\s?){1,4}\(\[?\d{4}[a-z]?\]?(?:\s+\d{4})?\)\s)
 
 # ============================================================
 # FOOTNOTE PATTERNS

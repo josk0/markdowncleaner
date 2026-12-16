@@ -136,6 +136,7 @@ class TestSectionsToRemove(unittest.TestCase):
             "About the Author Function", "General Rights and Duties", "Endnotes as Genre",
             "License to Kill", "Why Works Cited Lists Fail", "Research Article Retractions",
             "Disclosure Statements in Finance", "Indexing the Index",
+            "Civil License", "Civic Contributors", "Civil Notes", "I Notes", "Vivid Index",
         ]:
             with self.subTest(heading=heading):
                 self.assertTrue(self._section_kept(heading))
@@ -185,7 +186,8 @@ class TestStrayIdHeadings(unittest.TestCase):
 
     def test_keeps_sections_with_a_hyphenated_title(self):
         for heading in ["Sense-Data", "COVID-19", "Cost-Benefit", "Cross-References", "SARS-CoV-2",
-                        "2020-2021", "Post-2008", "State-of-the-Art", "AAAI-2020", "K-12"]:
+                        "2020-2021", "Post-2008", "State-of-the-Art", "AAAI-2020", "K-12",
+                        "2024-01-15", "11-09-2001", "2024-01-15-meeting", "ISO-8601-1-2019"]:
             with self.subTest(heading=heading):
                 result = self._clean(heading)
                 self.assertIn(f"## {heading}", result)
@@ -456,6 +458,8 @@ class TestAuthorYearLineRule(unittest.TestCase):
             "The other option, and most influentially proposed by Ribeiro et al . (2016) in their approach, is to sample.",
             "Erasmus et al. (2020) use their account of interpretability to propose an alternative framework.",
             "The trial ended early. (2016) was a hard year for the lab and its funders.",
+            "The rule was upheld in the U.S. (2019) and later in Canada, where the court followed it.",
+            "This was true of World War I. (1918) marks the end of that period in the textbooks.",
             # a clean entry is left to the reference step
             "Bokulich, A. (2011). How scientific models can explain. Synthese 180(1), 33-45.",
         ]:
