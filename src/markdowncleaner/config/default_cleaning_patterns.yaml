@@ -368,8 +368,10 @@ bad_lines_patterns:
     ^- (\d{1,3})?\.
   - |-
     ^[^/]*(/[^/]*){5,}
+  # Footnote whose number lost its space: '40Ian Hacking, ...'. Case matters: '3D printing',
+  # '20th century' and a body line with a stray digit ('2to determine ...') stay.
   - |-
-    ^\d{1,2}[A-Za-z]+
+    (?-i:^\d{1,2}[A-Z][a-z])
 
   # --- GLYPH Artifacts (malformed) ---
   - |-

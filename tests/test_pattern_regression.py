@@ -563,6 +563,38 @@ class TestMarkerRulesLengthLimit(unittest.TestCase):
                 self.assertTrue(self._removed(line))
 
 
+class TestGluedFootnoteNumberRule(unittest.TestCase):
+    """A number glued to a capitalised word is a footnote; before a lowercase word it is a stray digit."""
+
+    def setUp(self):
+        self.cleaner = MarkdownCleaner()
+
+    def _removed(self, line):
+        return self.cleaner._remove_whole_lines(line, self.cleaner.patterns.bad_lines_patterns) == ""
+
+    def test_keeps_body_lines(self):
+        for line in [
+            "3D printing has lowered the cost of prototypes in many fields of engineering.",
+            "14C dating places the find in the early Bronze Age, well before the settlement.",
+            "2nd edition readers will notice that the chapter on perception has been rewritten.",
+            "20th century, Robert Millikan was interested in precisely measuring the charge on an electron.",
+            "2do their homework, create a public record, and include public comments.",
+            "37are not aware of the existence of the decision-making process.",
+        ]:
+            with self.subTest(line=line):
+                self.assertFalse(self._removed(line))
+
+    def test_removes_footnotes_with_a_glued_number(self):
+        for line in [
+            "40Ian Hacking, Representing and Intervening, p. 185.",
+            "42Grover Maxwell, \"The Ontological Status of Theoretical Entities,\" in",
+            "29The discovery of the weak neutral current is an obvious example.",
+            "3For use at this point, a more explicit definition of models of the data would run as follows.",
+        ]:
+            with self.subTest(line=line):
+                self.assertTrue(self._removed(line))
+
+
 class TestBadInlinePatterns(unittest.TestCase):
     """Tests for bad_inline_patterns - patterns removed from within lines."""
 
