@@ -236,7 +236,8 @@ bad_lines_patterns:
   # --- Conflict & Ethics ---
   - ^Conflict of Interest
   - ^Competing interests
-  - ^Open\s?Access
+  # 'Open Access This article is licensed ...', not 'Open access journals have ...'
+  - (?-i:^Open\s?Access)
 
   # --- Footnote Markers (standalone lines) ---
   - ^([⁰¹²³⁴⁵⁶⁷⁸⁹]+)
@@ -254,18 +255,19 @@ bad_lines_patterns:
   # --- Legal Citations & Footnotes ---
   # A numbered line that reads as a citing footnote, also as a list item ('- 12. See Smith ...').
   # 'See', 'Note' and 'cf' count when a source follows, not a pointer into the text itself
-  # ('See Figure 2', 'Note that ...', 'cf. Section 3').
+  # ('See Figure 2', 'cf. Section 3'). 'Note' counts before a number or a title ('Note 4',
+  # 'Note, The Right ...'), not in 'Note that ...' or 'Note, however, ...'.
   # A numbered list item as such is kept.
   - ^(?:-\s?)?\d{1,3}\b.*\bibid\b
   - |-
-    ^(?:-\s?)?\d{1,3}[.)]?\s?(?:see|note)\b(?!\.?\s+(?:that\b|the\b|also\s+the\b|fig|table|sect|chap|appendi|eq|above|below|part\b|p\.|pp\.))
+    ^(?:-\s?)?\d{1,3}[.)]?\s?(?:see\b(?!\.?\s+(?:that\b|the\b|also\s+the\b|fig|table|sect|chap|appendi|eq|above|below|part\b|p\.|pp\.))|note(?:\s+\d|,\s+(?-i:[A-Z])))
   - |-
     ^(?:-\s?)?\d{1,3}.*supra note
   # The year after a number, as in a reporter or page citation: '435-37 (2017)', '1681x (2012)'.
-  # The citation ends there or goes on with punctuation or a parenthesis. A numbered paragraph
+  # The citation ends there or goes on with a full stop, semicolon or parenthesis. A numbered paragraph
   # that cites 'Stevens (1946)' or says 'COVID-19 (2020) spread ...' stays.
   - |-
-    ^(?:-\s?)?\d{1,3}\b.*\d[a-z]?\s?\(\d{4}\)(?=\s*(?:[.;,:)(\]]|$))
+    ^(?:-\s?)?\d{1,3}\b.*\d[a-z]?\s?\(\d{4}\)(?=\s*(?:[.;)(\]]|$))
   - |-
     ^(?:-\s?)?\d{1,3}.*\bcf\b(?!\.?\s+(?:that\b|the\b|also\s+the\b|fig|table|sect|chap|appendi|eq|above|below|part\b|p\.|pp\.))
   - |-

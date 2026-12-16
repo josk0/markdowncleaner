@@ -642,6 +642,11 @@ class TestNumberedListItems(unittest.TestCase):
             "3. See the appendix for details of the sample.",
             "- 4. We compare the estimators (cf. Section 3) and report both bias and variance.",
             "1. Experiment 2 (2020) replicated the result with a larger sample.",
+            "3. Note, however, that the estimator is unbiased under random assignment, a point the referee pressed.",
+            "3. Note first that the sample is small and the effect is large.",
+            "3. The mortality profile of COVID-19 (2020), although similar to that of SARS, differed sharply.",
+            "2. The trial, registered as NCT0412345 (2019), was halted early after the second interim analysis.",
+            "4. The sample of wave 2 (2019): a description of the households that took part.",
             "4. Figure 2 (2017) summarizes the cohort before we describe the intervention.",
         ]:
             with self.subTest(line=line):
@@ -713,6 +718,11 @@ class TestPathAndImageRules(unittest.TestCase):
 
     def test_removes_an_image_in_a_list_item(self):
         self.assertTrue(self._removed("- ![](data:image/png;base64,AAAA)"))
+
+    def test_open_access_as_a_topic_is_kept(self):
+        self.assertFalse(self._removed("Open access journals have transformed scholarly publishing over the past two decades."))
+        self.assertTrue(self._removed("Open Access This article is licensed under a Creative Commons Attribution 4.0 International License."))
+        self.assertTrue(self._removed("OpenAccess This article is licensed under a Creative Commons licence."))
 
     def test_keeps_an_ordinary_image_link(self):
         self.assertFalse(self._removed("![Figure 2: the pipeline](figures/pipeline.png)"))
