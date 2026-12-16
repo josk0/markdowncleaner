@@ -523,10 +523,10 @@ def _entry_number_range(segment: str) -> tuple[int, int] | None:
 
 
 # A Markdown footnote definition: "[^1]: ...", "[^smith]: ...".
-_FOOTNOTE_DEFINITION = re.compile(r"^ {0,3}\[\^[^\]\s]{1,40}\]:", re.M)
+_FOOTNOTE_DEFINITION = re.compile(_LINE_START + r" {0,3}\[\^[^\]\s]{1,40}\]:", re.M)
 # A line that opens with a formula only notes use, after an optional bullet and number.
 _NOTE_LINE = re.compile(
-    r"^[ \t]*(?:[-*+•][ \t]+)?(?:\[?\^?\d{1,3}[\].)]?:?[ \t]+)?[*_]*(?:see\b(?!,)|cf\.|ibid\b|id\.|op\.\s?cit)",
+    _LINE_START + r"[ \t]*(?:[-*+•][ \t]+)?(?:\[?\^?\d{1,3}[\].)]?:?[ \t]+)?[*_]*(?:see\b(?!,)|cf\.|ibid\b|id\.|op\.\s?cit)",
     re.I | re.M,
 )
 

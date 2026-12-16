@@ -168,6 +168,26 @@ class TestMixedHeadings:
         assert find_reference_spans(text) == []
 
 
+    @pytest.mark.parametrize("heading", ["## References and Notes", "## Notes and References"])
+    @pytest.mark.parametrize("sep", ["\n", "\r\n", "\f", "\n\f", "\r\n\f"])
+    def test_a_note_line_after_a_page_break_is_seen(self, heading, sep):
+        notes = sep.join(
+            [
+                "1. Smith, J. (2020). A study of trust in automation, pp. 3–7, with a comment.",
+                "2. Ibid., p. 9, where the same author qualifies the claim.",
+                "3. Jones, A. (2019). Machine judgment. Oxford University Press, p. 44.",
+            ]
+        )
+        text = "# T\n\n" + body(3000) + "\n\n" + heading + "\n\n" + notes + "\n\n## Appendix\n\nMore text.\n"
+        assert find_reference_spans(text) == []
+
+    @pytest.mark.parametrize("sep", ["\n", "\f", "\n\f"])
+    def test_footnote_definitions_after_page_breaks_are_seen(self, sep):
+        notes = sep.join(f"[^{i}]: {SURNAMES[i]}, J. ({2000 + i}). A study of committees, pp. 3–7." for i in range(1, 7))
+        text = "# T\n\n" + body(3000) + "\n\n## References and Notes\n\n" + notes + "\n\n## Appendix\n\nMore text.\n"
+        assert find_reference_spans(text) == []
+
+
 class TestStrayHeadings:
     """A running head or a DOI that the converter made a heading does not end a list."""
 
