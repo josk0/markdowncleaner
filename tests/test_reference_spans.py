@@ -996,3 +996,42 @@ class TestARunningHeadThatNamesTheList:
         assert removed(text).count(MARK) == 30
         assert "References" not in kept(text)[-200:]
         assert kept(text).count("\n") > 40
+
+
+class TestCitingParagraphsBeforeAnUnheadedList:
+    """Paragraphs of running text that cite in every sentence stay; the list after them goes."""
+
+    PARA = (
+        "The committee could not decide on the matter, as Abbott (1990, p. 12) has shown in some detail. "
+        "It was Baker (1991, pp. 40-45) who first said that this was not a problem of rules but of voters. "
+        "We think that Carter (1992, p. 7) is right when he says there were no good options at the time. "
+    ) * 2
+
+    def paragraphs(self, n: int) -> list[str]:
+        return [self.PARA.replace("committee", f"committee{j}").strip() for j in range(n)]
+
+    @pytest.mark.parametrize("n", [1, 2, 4, 8])
+    @pytest.mark.parametrize("sep", ["\n\n", "\n"])
+    def test_the_paragraphs_stay_and_the_list_goes(self, n, sep):
+        text = body(1600) + "\n\n" + "\n\n".join(self.paragraphs(n)) + "\n\n" + entries(40, sep=sep) + "\n"
+        assert all(p in kept(text) for p in self.paragraphs(n))
+        assert removed(text).count(MARK) >= 38
+
+    def test_hard_wrapped_paragraphs_stay_and_the_list_goes(self):
+        import textwrap
+
+        wrapped = ["\n".join(textwrap.wrap(p, 78)) for p in self.paragraphs(4)]
+        text = body(1600) + "\n\n" + "\n\n".join(wrapped) + "\n\n" + entries(40, sep="\n") + "\n"
+        assert all(p in kept(text) for p in wrapped)
+        assert removed(text).count(MARK) >= 38
+
+    def test_citing_paragraphs_alone_are_kept(self):
+        text = body(1600) + "\n\n" + "\n\n".join(self.paragraphs(8)) + "\n\n" + body(1600, 2) + "\n"
+        assert find_reference_spans(text) == []
+
+    def test_terse_citing_lines_after_the_paragraphs_are_not_taken_for_a_list(self):
+        # Terse lines that cite read as a list by themselves (a known limit); after
+        # paragraphs of running text they must show entries to be one.
+        terse = "\n".join(f"{SURNAMES[i % 16]} ({1980 + i}) compared the samples on pp. {10 + i}–{14 + i}." for i in range(60))
+        text = body(1600) + "\n\n" + "\n\n".join(self.paragraphs(4)) + "\n\n" + terse + "\n\n" + body(1600, 2) + "\n"
+        assert find_reference_spans(text) == []

@@ -979,6 +979,32 @@ def _skip_leading_text(text: str, x: int, y: int, md: _Markdown) -> int:
     return start if start < y else x
 
 
+#: A paragraph must be this long to be told as running text by its function words.
+_PROSE_PARAGRAPH_MIN = 200
+
+
+def _skip_leading_prose(text: str, x: int, y: int, md: _Markdown) -> int:
+    """The end of the paragraphs of running text that ``[x, y)`` starts with, or ``x``.
+
+    The vote joins paragraphs that cite in every sentence ("as Abbott (1990, p. 12) has
+    shown") with a list that follows them. Such a paragraph is told by its function words;
+    one that opens as entries do, a short one and a heading are left to the other tests."""
+    pos = x
+    while pos < y:
+        m = _PARAGRAPH_BREAK.search(text, pos, y)
+        end = m.end() if m else y
+        if text[pos:end].strip():
+            if (
+                end - pos < _PROSE_PARAGRAPH_MIN
+                or pos in md.heading_at
+                or _ENTRY_START.match(text, pos)
+                or not _reads_as_prose(text, pos, end, other_languages=True)
+            ):
+                break
+        pos = end
+    return pos if pos < y else x
+
+
 def _cut_at_headings(text: str, x: int, y: int, md: _Markdown) -> int:
     """Where the list that starts at ``x`` ends in ``[x, y)``: at ``y``, or at the first ATX
     heading after which the list does not go on.
@@ -1086,7 +1112,10 @@ def _density_spans(text: str, md: _Markdown | None = None) -> list[tuple[int, in
             # A stop where the stretch starts leaves nothing of it.
             i = bisect.bisect_left(stops, x)
             y_cut = min(y, b, stops[i] if i < len(stops) else y)
-            start = _skip_leading_text(text, x, y_cut, md)
+            # Paragraphs of running text before the list stay. What follows them must then
+            # show entries: lines that cite without the words of running text do not.
+            after_prose = _skip_leading_prose(text, x, y_cut, md)
+            start = _skip_leading_text(text, after_prose, y_cut, md)
             # Clipped at fenced code first: what follows the code does not show that a
             # heading before it belongs to the list.
             y_cut = _cut_at_headings(text, start, md.first_fenced(start, y_cut), md)
@@ -1116,6 +1145,7 @@ def _density_spans(text: str, md: _Markdown | None = None) -> list[tuple[int, in
                 y - x >= MIN_SPAN
                 and (kept_len >= MIN_SPAN - STEP or (kept_len >= MIN_SPAN // 2 and _has_entries(text, start, y_cut)))
                 and not notes
+                and (after_prose == x or _has_entries(text, start, y_cut))
                 and not _reads_as_prose(text, start, y_cut, other_languages=not _shows_entries(text, start, y_cut))
             ):
                 if spans and spans[-1][1] == start:
