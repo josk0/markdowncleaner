@@ -747,11 +747,13 @@ class TestBadInlinePatterns(unittest.TestCase):
         result = self.cleaner.clean_markdown_string(text)
         self.assertNotIn("\\footnote", result)
 
-    def test_removes_trailing_ellipsis_at_end_of_string(self):
-        # Note: Pattern uses $ which matches end of STRING, not end of line (no MULTILINE flag)
-        text = "The sentence continues..."
-        result = self.cleaner.clean_markdown_string(text)
-        self.assertNotIn("...", result)
+
+class TestEllipsisAtEndOfText(unittest.TestCase):
+    def test_keeps_an_ellipsis_at_the_end_of_the_text(self):
+        options = CleanerOptions()
+        options.remove_short_lines = False
+        text = "# Title\n\nThe committee met again, and the question remains open..."
+        self.assertTrue(MarkdownCleaner(options=options).clean_markdown_string(text).endswith("remains open..."))
 
 
 class TestFootnotePatterns(unittest.TestCase):

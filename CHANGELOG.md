@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The numbered-footnote rule for `cf` matches the word, not the letters inside another word (`CFPB`)
 - **Five slashes no longer remove a paragraph.** The path rule counted slashes anywhere in a line, so a paragraph with one long URL, or with a few fractions, was deleted. It now needs a single token with five or more slashes (a path or URL) on a line of up to 250 characters. Embedded images (`![...](data:...)`) have a rule of their own, and three notices that only the path rule caught are removed by their wording: Wiley's `Downloaded from https://...` stamp, the SEP's `pdf version of the entry` line, and `This is an Open Access article, distributed under the terms`
 - **Line crimping no longer fuses a cut-off word with the next line.** A line ending in a hyphen was joined to the next line whatever followed, so a word cut by a page break ran into a caption or running head (`rea-` + `The Generic Genome Browser` gave `reaThe Generic ...`). A hyphenated line is now joined only when the next line starts in lower case. A compound broken at one of its hyphens keeps it: `state-of-the-` + `art` gives `state-of-the-art`
+- An ellipsis at the very end of the text is kept. The inline rule `\.\.\.$` only ever matched there
 - `Author's Note` and `Licence` headings are removed like `Authors' Note` and `License`
 - The GLYPH replacements also cover codes with one bracket escaped (`GLYPH&lt;28>`) and the plain `GLYPH<133>`
 
