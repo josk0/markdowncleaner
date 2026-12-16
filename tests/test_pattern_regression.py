@@ -630,6 +630,47 @@ class TestNumberedListItems(unittest.TestCase):
                 self.assertTrue(self._removed(line))
 
 
+class TestPathAndImageRules(unittest.TestCase):
+    """Five slashes remove a short line with a path or URL, not a paragraph; images go at any length."""
+
+    PROSE = ("Such lists of substantive issues, to which several others could be added, can be read as a "
+             "call for governance. A governance model must open up spaces for cost-benefit discussion "
+             "among the stakeholders, and it must do so before the systems are deployed at scale. ")
+
+    def setUp(self):
+        self.cleaner = MarkdownCleaner()
+
+    def _removed(self, line):
+        return self.cleaner._remove_whole_lines(line, self.cleaner.patterns.bad_lines_patterns) == ""
+
+    def test_keeps_paragraphs_and_formulas(self):
+        for line in [
+            self.PROSE + "The goals illustrate this (see www.itu.int/en/ITU-T/AI/Pages/201706-default.aspx).",
+            "nature generates the data that E.YjX D x/ D .x/ . But here, X is random, so .x/ is random and/or fixed w/ a/b.",
+            "The ratios 1/2, 1/3, 1/4, 1/5 and 1/6 were tested in turn.",
+            "Input/output, read/write, client/server, and/or, his/her: pairs joined by a slash.",
+        ]:
+            with self.subTest(line=line[-60:]):
+                self.assertFalse(self._removed(line))
+
+    def test_removes_short_path_lines_images_and_stamps(self):
+        pad = " and so on" * 30
+        for line in [
+            "/Users/someone/Documents/papers/2020/final/draft.tex",
+            "See www.itu.int/en/ITU-T/AI/Pages/201706-default.aspx for the programme.",
+            "![Image](data:image/png;base64," + "iVBORw0KGgo/AAA+" * 400 + ")",
+            "![](data:image/jpeg;base64,/9j/4AAQSkZJRg==)",
+            "14680068, 2016, 2, Downloaded from https://onlinelibrary.wiley.com/doi/10.1111/nous.12075 by A Library" + pad,
+            "from the pdf version of the entry Scientific Representation https://plato.stanford.edu/archives/win2021/" + pad,
+            "© The Author(s), 2023. Published by Cambridge University Press. This is an Open Access article, distributed under the terms of the Creative Commons Attribution licence" + pad,
+        ]:
+            with self.subTest(line=line[:60]):
+                self.assertTrue(self._removed(line))
+
+    def test_keeps_an_ordinary_image_link(self):
+        self.assertFalse(self._removed("![Figure 2: the pipeline](figures/pipeline.png)"))
+
+
 class TestBadInlinePatterns(unittest.TestCase):
     """Tests for bad_inline_patterns - patterns removed from within lines."""
 

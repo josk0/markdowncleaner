@@ -334,6 +334,10 @@ bad_lines_patterns:
   - Permission to make digital or hard copies
   - To contact the author, please write to
   - |-
+    Downloaded from https?://
+  - pdf version of the entry
+  - Open Access article,? distributed under the terms
+  - |-
     This article was downloaded by:
   - This content downloaded from
   - |-
@@ -364,8 +368,12 @@ bad_lines_patterns:
     ^#{1,3}[\d\s]+$
 
   # --- List & Path Artifacts ---
+  # A file path or long URL: one token with five or more slashes, on a line of up to 250 characters
   - |-
-    ^[^/]*(/[^/]*){5,}
+    ^(?=.{0,250}$).*?(?:/[^/\s]*){5,}
+  # An embedded image
+  - |-
+    ^!\[[^\]]*\]\(data:
   # Footnote whose number lost its space: '40Ian Hacking, ...'. Case matters: '3D printing',
   # '20th century' and a body line with a stray digit ('2to determine ...') stay.
   - |-
