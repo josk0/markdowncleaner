@@ -100,10 +100,6 @@ sections_to_remove:
   - |-
     ^(?:Citations|Provided\s+by|Published\s+by)\s*:
 
-  # --- Document ID Pattern (hyphenated alphanumeric strings) ---
-  - |-
-    ^[a-zA-Z0-9]+-[a-zA-Z0-9]+-?[a-zA-Z0-9]+[^\s]*$
-
   # --- Appendix (only a heading that is literally 'Appendix*') ---
   - |-
     ^Appendix\*
@@ -329,6 +325,13 @@ bad_lines_patterns:
     , [A-Z]{2} \d{5}(?:-\d{4})?,
 
   # --- Heading Artifacts ---
+  # A stray ID that the converter set as a heading; the text under it stays.
+  # DOI or ISBN tail: three or more hyphenated groups, two of them digits only (s11023-010-9191-1)
+  - |-
+    ^#{1,6}\s+(?=\S*\b\d+-(?:\S*-)?\d+\b)[A-Za-z0-9]+(?:-[A-Za-z0-9]+){2,}[\].]*$
+  # Tail of a perma.cc link: GKW2-KN8T]
+  - |-
+    ^#{1,6}\s+(?-i:[A-Z0-9]{4}-[A-Z0-9]{4})\]\.?$
   - ^Table of Contents
   - |-
     ^#{1,3} ORIGINAL RESEARCH$

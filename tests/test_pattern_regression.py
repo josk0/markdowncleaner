@@ -169,6 +169,37 @@ class TestSectionsToRemove(unittest.TestCase):
         self.assertNotIn("Authors Note", result)
 
 
+class TestStrayIdHeadings(unittest.TestCase):
+    """A hyphenated heading is a title; a DOI tail or perma.cc code loses only its line."""
+
+    def setUp(self):
+        options = CleanerOptions()
+        options.remove_short_lines = False
+        options.crimp_linebreaks = False
+        options.remove_references_heuristically = False
+        self.cleaner = MarkdownCleaner(options=options)
+
+    def _clean(self, heading):
+        text = f"# Paper\nContent.\n\n## {heading}\nBody of the section stays.\n\n## Next\nMore."
+        return self.cleaner.clean_markdown_string(text)
+
+    def test_keeps_sections_with_a_hyphenated_title(self):
+        for heading in ["Sense-Data", "COVID-19", "Cost-Benefit", "Cross-References", "SARS-CoV-2",
+                        "2020-2021", "Post-2008", "State-of-the-Art", "AAAI-2020", "K-12"]:
+            with self.subTest(heading=heading):
+                result = self._clean(heading)
+                self.assertIn(f"## {heading}", result)
+                self.assertIn("Body of the section stays.", result)
+
+    def test_removes_only_the_line_of_a_stray_id_heading(self):
+        for heading in ["s11023-010-9191-1", "s10676-021-09606-x", "978-0-19-880525-1",
+                        "GKW2-KN8T].", "7XQ3-ABCD]"]:
+            with self.subTest(heading=heading):
+                result = self._clean(heading)
+                self.assertNotIn(heading, result)
+                self.assertIn("Body of the section stays.", result)
+
+
 class TestBadLinesPatterns(unittest.TestCase):
     """Tests for bad_lines_patterns - entire lines that should be removed."""
 
