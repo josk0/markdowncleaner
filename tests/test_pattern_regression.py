@@ -670,6 +670,18 @@ class TestNumberedListItems(unittest.TestCase):
                 self.assertTrue(self._removed(line))
 
 
+    def test_keeps_a_long_footnote_that_discusses(self):
+        # Over 250 characters a numbered footnote is text, even when it cites
+        long_note = ("- 20 Sober writes: \"the empiricist's preoccupation with sense experience takes the form "
+                     "of a thesis about the role of observation in science\" [Sober, 2008, 129; cf. 135]. "
+                     "Similarly, for Cartwright the point is that models are tools, and the argument that "
+                     "follows takes both claims seriously before rejecting the second.")
+        self.assertGreater(len(long_note), 250)
+        for line in [long_note, long_note[2:], long_note.replace("cf. 135", "Id. at 12, 435-37 (2017)")]:
+            with self.subTest(line=line[:40]):
+                self.assertFalse(self._removed(line))
+
+
 class TestPathAndImageRules(unittest.TestCase):
     """Five slashes remove a short line with a path or URL, not a paragraph; images go at any length."""
 

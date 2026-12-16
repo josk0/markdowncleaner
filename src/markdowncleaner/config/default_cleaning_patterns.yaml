@@ -255,21 +255,22 @@ bad_lines_patterns:
   # 'See', 'Note' and 'cf' count when a source follows, not a pointer into the text itself
   # ('See Figure 2', 'cf. Section 3'). 'Note' counts before a number or a title ('Note 4',
   # 'Note, The Right ...'), not in 'Note that ...' or 'Note, however, ...'.
-  # A numbered list item as such is kept.
-  - ^(?:-\s?)?\d{1,3}\b.*\bibid\b
+  # A numbered list item as such is kept, and so is a line over 250 characters: a long
+  # footnote that discusses as well as cites is text.
+  - ^(?=.{0,250}$)(?:-\s?)?\d{1,3}\b.*\bibid\b
   - |-
-    ^(?:-\s?)?\d{1,3}[.)]?\s?(?:see\b(?!\.?\s+(?:that\b|the\b|also\s+the\b|fig|table|sect|chap|appendi|eq|above|below|part\b|p\.|pp\.))|note(?:\s+\d|,\s+(?-i:[A-Z])))
+    ^(?=.{0,250}$)(?:-\s?)?\d{1,3}[.)]?\s?(?:see\b(?!\.?\s+(?:that\b|the\b|also\s+the\b|fig|table|sect|chap|appendi|eq|above|below|part\b|p\.|pp\.))|note(?:\s+\d|,\s+(?-i:[A-Z])))
   - |-
-    ^(?:-\s?)?\d{1,3}.*supra note
+    ^(?=.{0,250}$)(?:-\s?)?\d{1,3}.*supra note
   # The year after a number, as in a reporter or page citation: '435-37 (2017)', '1681x (2012)'.
   # The citation ends there or goes on with a full stop, semicolon or parenthesis. A numbered paragraph
   # that cites 'Stevens (1946)' or says 'COVID-19 (2020) spread ...' stays.
   - |-
-    ^(?:-\s?)?\d{1,3}\b.*\d[a-z]?\s?\(\d{4}\)(?=\s*(?:[.;)(\]]|$))
+    ^(?=.{0,250}$)(?:-\s?)?\d{1,3}\b.*\d[a-z]?\s?\(\d{4}\)(?=\s*(?:[.;)(\]]|$))
   - |-
-    ^(?:-\s?)?\d{1,3}.*\bcf\b(?!\.?\s+(?:that\b|the\b|also\s+the\b|fig|table|sect|chap|appendi|eq|above|below|part\b|p\.|pp\.))
+    ^(?=.{0,250}$)(?:-\s?)?\d{1,3}.*\bcf\b(?!\.?\s+(?:that\b|the\b|also\s+the\b|fig|table|sect|chap|appendi|eq|above|below|part\b|p\.|pp\.))
   - |-
-    ^(?:-\s?)?\d{1,3}[.)]?\s?(?-i:Id\.)
+    ^(?=.{0,250}$)(?:-\s?)?\d{1,3}[.)]?\s?(?-i:Id\.)
 
   # --- Grants & Funding ---
   - |-
