@@ -120,7 +120,7 @@ def parse_args(args: Optional[List[str]] = None) -> argparse.Namespace:
         "--keep-references",
         action="store_true",
         help="Don't detect reference lists heuristically. A section under a heading such as "
-             "'References' is still removed, unless --keep-sections is given too"
+             "'References' is still removed by the section patterns, unless --keep-sections is given too"
     )
 
     return parser.parse_args(args)

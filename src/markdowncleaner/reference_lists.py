@@ -313,6 +313,19 @@ _ENTRY_START = re.compile(
     r"|\[[^\]\n]{1,60}\]\s"  # [Smith 2019]
     r"|[—–-]{2,}|_{3,}|—)"
 )
+# The forms that leave little doubt: a number, "Surname, ", "First Last,", a dash for the
+# same author. The others (a full name or an organisation before a full stop, a label in
+# brackets, initials without a comma) also open sentences.
+_SURE_ENTRY_START = re.compile(
+    r"[ \t]*(?:[-*+•][ \t]+)?(?:[*_]+[ \t]*)?(?:"
+    r"\[?\d{1,3}[\].)]"
+    rf"|{_SURNAME},\s"
+    rf"|[{_UPPER}][\w'’.-]+(?: [{_UPPER}][\w'’.-]+){{1,3}},"
+    r"|[—–-]{2,}|_{3,}|—)"
+)
+# "Smith, J." at the start of a line, and a year set as entries set it: "(2001)." or ", 2018."
+_SURNAME_AND_INITIAL = re.compile(rf"[ \t]*(?:[-*+•][ \t]+)?{_SURNAME},\s+[{_UPPER}]\.")
+_YEAR_AS_IN_ENTRY = re.compile(r"\((?:1[89]|20)\d\d[a-z]?\)[.,:]|, (?:1[89]|20)\d\d[a-z]?\.")
 _SENTENCE_LINE = re.compile(r"[ \t]*[A-Z][^\n]*[.!?][\"”’)]?[ \t]*\r?\n?$")
 # A year as an entry carries it: "(2001)" or "..., 2018." (not "in 2020.").
 _ENTRY_YEAR = re.compile(r"\(\s?(?:1[89]|20)\d\d[a-z]?\s?\)|, (?:1[89]|20)\d\d[a-z]?\.")
@@ -570,16 +583,19 @@ _NUMBERED_LINE = re.compile(_LINE_START + r"[ \t]*(?:[-*+•][ \t]+)?\[?\^?\d{1,
 
 def _has_note_lines(text: str, a: int, b: int) -> bool:
     """Whether a section too short to count its numbered entries, ``text[a:b]``, shows that
-    it holds notes: at least a fifth of its lines open as only notes do ("Ibid.", "See"),
-    and they are numbered or there are two of them. One "See also ..." line in an
+    it holds notes: at least a fifth of its items open as only notes do ("Ibid.", "See").
+    With numbered items those are the items (an item may run over several lines);
+    without, the lines, and two of them must open so: one "See also ..." line in an
     unnumbered list does not make the list notes."""
     if len(_numbered_entries(text[a:b])) >= 4:
         return False
-    note_lines = len(_NOTE_LINE.findall(text, a, b))
+    numbered = [m.start() for m in _NUMBERED_LINE.finditer(text, a, b)]
+    if numbered:
+        notes = sum(1 for pos in numbered if _NOTE_LINE.match(text, pos, b))
+        return notes >= NOTES_MIN_NOTE_OPENING * len(numbered) and notes >= 1
+    notes = len(_NOTE_LINE.findall(text, a, b))
     lines = sum(1 for line in re.split(r"[\n\f]", text[a:b]) if line.strip())
-    return note_lines >= NOTES_MIN_NOTE_OPENING * lines > 0 and (
-        note_lines >= 2 or bool(_NUMBERED_LINE.search(text, a, b))
-    )
+    return notes >= 2 and notes >= NOTES_MIN_NOTE_OPENING * lines
 
 
 def _segments(text: str, a: int, b: int) -> list[tuple[int, int]]:
@@ -612,23 +628,32 @@ def _stands_as_heading(text: str, pos: int) -> bool:
 #: A stretch is running text, however many citations it holds, when at least this share of
 #: its words are ones that titles and author lists rarely use ("is", "that", "we", "not").
 PROSE_MIN = 0.06
-# English, then German, French and Spanish. Words that are also common in titles or in
-# references in another of these languages are left out ("war", "no", "son", "era").
 _PROSE_WORD = re.compile(
-    r"\b(?:is|are|was|were|that|this|not|we|it|which|but|they|would|can|could|has|have|there|because|if"
-    r"|ist|sind|waren|dass|daß|nicht|wir|aber|kann|haben|wird|wurde|weil|wenn|sich"
-    r"|est|sont|était|qui|que|ne|pas|nous|ils|mais|peut|ont|cette|parce|donc"
-    r"|es|pero|puede|porque|sino|está|fue|hemos)\b"
+    r"\b(?:is|are|was|were|that|this|not|we|it|which|but|they|would|can|could|has|have|there|because|if)\b"
 )
 # The same at the start of a sentence too ("This", "It", "We").
 _PROSE_WORD_ANY_CASE = re.compile(_PROSE_WORD.pattern, re.I)
+# German, French and Spanish. Words that are also common in titles or in references in
+# another of these languages are left out ("war", "no", "son", "era"). Titles in these
+# languages do use some of the rest ("Qu'est-ce que ..."), so they count only for a
+# stretch that does not show entries as a list does.
+_PROSE_WORD_OTHER = re.compile(
+    r"\b(?:ist|sind|waren|dass|daß|nicht|wir|aber|kann|haben|wird|wurde|weil|wenn|sich"
+    r"|est|sont|était|qui|que|ne|pas|nous|ils|mais|peut|ont|cette|parce|donc"
+    r"|es|pero|puede|porque|sino|está|fue|hemos)\b"
+)
 _WORD = re.compile(r"\b\w+\b")
 
 
-def _reads_as_prose(text: str, a: int, b: int) -> bool:
-    """Whether ``text[a:b]`` is citation-dense body text rather than a list."""
+def _reads_as_prose(text: str, a: int, b: int, other_languages: bool = False) -> bool:
+    """Whether ``text[a:b]`` is citation-dense body text rather than a list, by its share
+    of English function words; with ``other_languages`` also of German, French and Spanish
+    ones."""
     words = sum(1 for _ in _WORD.finditer(text, a, b))
-    return words > 0 and sum(1 for _ in _PROSE_WORD.finditer(text, a, b)) >= PROSE_MIN * words
+    n = sum(1 for _ in _PROSE_WORD.finditer(text, a, b))
+    if other_languages:
+        n += sum(1 for _ in _PROSE_WORD_OTHER.finditer(text, a, b))
+    return words > 0 and n >= PROSE_MIN * words
 
 
 _NOT_A_BREAK = re.compile(r"[^\r\n\f]")
@@ -730,11 +755,7 @@ def _heading_spans(text: str, md: _Markdown) -> list[tuple[int, int]]:
             or _has_note_lines(text, md.starts[i + 1] if i + 1 < n else b, b)
         ):
             i += 1  # kept; a list heading inside it still owns its part
-        elif not exact and not any(
-            _entry_under_heading(text, md.starts[k], min(md.starts[k + 1], b), a, b)
-            for k in range(i + 1, min(j, i + 60))
-            if md.lines[k].strip()
-        ):
+        elif not exact and not _entries_follow(text, md, i, j, a, b):
             i += 1  # "Checking References": a phrase that ends in the word, and no entry under it
         else:
             spans.append((a, b))
@@ -775,19 +796,39 @@ def _reads_as_sentence(text: str, ls: int, le: int, a: int) -> bool:
     return n >= 3 or (n >= 1 and not _entry_line(text, ls, le, a))
 
 
-def _entry_under_heading(text: str, ls: int, le: int, a: int, hi: int) -> bool:
-    """Whether an entry starts on the line ``text[ls:le]`` of the section ``[a, hi)``, and
-    not a sentence that cites ("However, Abbott (2020, pp. 12–14) found no errors.")."""
-    return (
-        not _PROSE_OPENER.match(text, ls, le)
-        and _entry_starts(text, ls, a, hi)
-        and not _reads_as_sentence(text, ls, le, a)
-    )
+def _entry_under_heading(text: str, ls: int, le: int, a: int, hi: int) -> int:
+    """Whether an entry starts on the line ``text[ls:le]`` of the section ``[a, hi)``: 2
+    when it opens in a form that leaves little doubt, 1 in another form, 0 when it does
+    not or is a sentence that cites ("However, Abbott (2020, pp. 12–14) found no errors.").
+
+    A surname that is also an opening word ("First, M. B.") is told by its initial, and a
+    title that holds words of running text by the year set before it ("(2020). What we
+    know is not ...")."""
+    if _PROSE_OPENER.match(text, ls, le) and not _SURNAME_AND_INITIAL.match(text, ls, le):
+        return 0
+    if not _entry_starts(text, ls, a, hi):
+        return 0
+    if _reads_as_sentence(text, ls, le, a) and not _YEAR_AS_IN_ENTRY.search(text, ls, le):
+        return 0
+    return 2 if _SURE_ENTRY_START.match(text, ls) else 1
+
+
+def _entries_follow(text: str, md: _Markdown, i: int, j: int, a: int, b: int) -> bool:
+    """Whether entries follow the heading on line ``i`` (section ``[a, b)``, lines up to
+    ``j``): one in a form that leaves little doubt, or two in any form."""
+    found = 0
+    for k in range(i + 1, min(j, i + 60)):
+        if md.lines[k].strip():
+            grade = _entry_under_heading(text, md.starts[k], min(md.starts[k + 1], b), a, b)
+            found += grade
+            if grade == 2 or found >= 2:
+                return True
+    return False
 
 
 def _heads_the_list(text: str, k: int, x: int, y: int, md: _Markdown) -> bool:
     """Whether the list goes on under the heading on line ``k - 1``: one of the first three
-    lines of text after it resumes the list, with no sentence and no heading before."""
+    lines of text after it resumes the list, with no sentence before."""
     seen = 0
     while seen < 3 and k < len(md.lines) and md.starts[k] < y:
         ls, le = md.starts[k], min(md.starts[k + 1], len(text))
@@ -795,7 +836,7 @@ def _heads_the_list(text: str, k: int, x: int, y: int, md: _Markdown) -> bool:
         if not text[ls:le].strip():
             continue
         if ls in md.heading_at:
-            return False
+            continue  # headings that follow one another are decided together
         seen += 1
         if _resumes_list(text, ls, le, x, y):
             return True
@@ -820,6 +861,11 @@ def _skip_leading_text(text: str, x: int, y: int, md: _Markdown) -> int:
     while k < len(md.lines) and md.starts[k] < y and (under_title or md.starts[k] < x + STEP):
         ls, le = max(md.starts[k], x), min(md.starts[k + 1], len(text))
         k += 1
+        if le - ls > _LONG_LINE:
+            if under_title and skipping and _reads_as_prose(text, ls, le, other_languages=True):
+                start = le
+                continue
+            break
         if not text[ls:le].strip():
             continue
         if ls in md.heading_at:
@@ -827,11 +873,9 @@ def _skip_leading_text(text: str, x: int, y: int, md: _Markdown) -> int:
                 return ls
             start, skipping, under_title = le, True, True
             continue
-        if le - ls > _LONG_LINE:
-            if under_title and skipping and _reads_as_prose(text, ls, le):
-                start = le
-                continue
-            break
+        if under_title and (_PROSE_OPENER.match(text, ls, le) or _reads_as_sentence(text, ls, le, x)):
+            start = le  # a sentence of the title's text, also when it cites
+            continue
         if _entry_starts(text, ls, x) or not _reads_as_sentence(text, ls, le, x) and _entry_line(text, ls, le, x):
             break
         # Skipped: a line with words of running text, or with no sign of a citation at all.
@@ -893,16 +937,17 @@ def _cut_at_headings(text: str, x: int, y: int, md: _Markdown) -> int:
     return y
 
 
-_CONTINUES = re.compile(r"\s*(?:[,;:.)\]]|[a-z])")
+_CONTINUES = re.compile(r"\s*[,;:.)\]]")
 
 
 def _list_goes_on(text: str, pos: int) -> bool:
     """Whether the line that ends at ``pos`` is a fragment of an entry, not a heading: the
-    next line continues an entry (", 10(3): 200–"), and what follows still reads as a
-    reference list, with years as often as in one and not as running text."""
+    next line opens with the punctuation that continues an entry (", 10(3): 200–"), and
+    what follows still reads as a reference list, with years as often as in one and not
+    as running text."""
     end = min(len(text), pos + WINDOW)
     return (
-        bool(_CONTINUES.match(text, pos))
+        bool(_CONTINUES.match(text, pos, end))
         and sum(1 for _ in _YEAR.finditer(text, pos, end)) >= MIN_FLAGGED
         and not _reads_as_prose(text, pos, end)
     )
@@ -982,7 +1027,7 @@ def _density_spans(text: str, md: _Markdown | None = None) -> list[tuple[int, in
                 y - x >= MIN_SPAN
                 and (kept_len >= MIN_SPAN - STEP or (kept_len >= MIN_SPAN // 2 and _has_entries(text, start, y_cut)))
                 and not notes
-                and not _reads_as_prose(text, start, y_cut)
+                and not _reads_as_prose(text, start, y_cut, other_languages=not _has_entries(text, start, y_cut))
             ):
                 if spans and spans[-1][1] == start:
                     spans[-1] = (spans[-1][0], y_cut)

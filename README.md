@@ -140,7 +140,7 @@ markdowncleaner input.md --keep-references --keep-sections
 - `--keep-inline-patterns`: Don't remove inline patterns like citations
 - `--keep-empty-lines`: Don't contract consecutive empty lines
 - `--no-crimping`: Don't crimp linebreaks (fix line break errors from PDF conversion)
-- `--keep-references`: Don't detect reference lists heuristically. A section under a heading such as `References` is still removed, unless `--keep-sections` is given too
+- `--keep-references`: Don't detect reference lists heuristically. A section under a heading such as `References` is still removed by the section patterns, unless `--keep-sections` is given too
 
 ### Batch Processing Script
 
@@ -210,7 +210,7 @@ All available `CleanerOptions`:
 - `remove_within_lines`: Remove specific patterns within lines (default: True)
 - `contract_empty_lines`: Reduce multiple consecutive empty lines to one (default: True)
 - `crimp_linebreaks`: Fix line break errors from PDF conversion (default: True)
-- `remove_references_heuristically`: Find reference lists and remove each as a whole: stretches of about 2,000 characters or more that read as a reference list, with or without a heading, and the section under a heading such as `References`, `Bibliography` or `Works Cited`. Notes are not taken for a list. Running text that cites densely is recognised in English, German, French and Spanish. Switched off, `remove_sections` still removes sections under a reference heading (default: True)
+- `remove_references_heuristically`: Find reference lists and remove each as a whole: stretches of about 2,000 characters or more that read as a reference list, with or without a heading, and the section under a heading such as `References`, `Bibliography` or `Works Cited`. Notes are not taken for a list. Running text that cites densely is told from a list by its function words (English; German, French and Spanish with less certainty). Switched off, `remove_sections` with the default patterns still removes sections under a `References`, `Bibliography` or `Works Cited` heading (default: True)
 
 ## License
 

@@ -452,6 +452,75 @@ class TestOtherLanguages:
         assert removed(text).count("({}).".format(1999)) == 1 and removed(text).count("(3), ") >= 28
 
 
+class TestReviewRound2:
+    """Inputs from the outside review of the fixes above (2026-12-16)."""
+
+    R = "Abbott, J. (1990). A title. University Press.\n" * 80
+
+    def test_an_appendix_of_dated_rows_after_a_plain_heading_is_kept_whole(self):
+        table = "".join(f"wave {i:02d} | {1970 + i} | pp. 12–15 | {40 + i} observations\n" for i in range(60))
+        text = self.R + "\nAppendix\n\n" + table
+        assert kept(text).endswith("Appendix\n\n" + table)
+        rows = "\n".join(f"result {2020 + i}: value {i}: 10–20." for i in range(40)) + "\n"
+        text = self.R + "\nResults\n\n" + rows
+        assert kept(text).endswith("Results\n\n" + rows)
+
+    def test_a_citing_sentence_of_the_introduction_stays_when_the_title_is_skipped(self):
+        intro = (
+            "# Project profile\n\nThis is a short overview of the archive.\nThe records were digitized in two phases.\n"
+            "We describe the remaining work below.\nHowever, Abbott (2020, p. 7) found a gap in the second series.\n"
+        )
+        text = intro + "\n" + self.R
+        assert kept(text).startswith(intro) and "A title" not in kept(text)
+
+    def test_headings_that_follow_one_another_go_with_the_list(self):
+        assert kept("## Publications\n\n### Journal Articles\n\n" + self.R) == ""
+
+    @pytest.mark.parametrize("heading", ["## References and Notes", "## Selected References"])
+    @pytest.mark.parametrize(
+        "sentence",
+        [
+            "Ada Lovelace. She described the method (1843, p. 7).",
+            "[Editor's note] Evidence comes from a manuscript dated 2019 (p. 7).",
+            "World Health Organization. (2019) The report summarizes field observations (p. 7).",
+            "Ada Lovelace. A Journal of Things report in 2019 described the committee.",
+            "World Health Organization. A Journal of Things report in 2019 described the committee.",
+        ],
+    )
+    def test_one_line_in_a_doubtful_form_is_no_list(self, heading, sentence):
+        text = "# T\n\nBody text here.\n\n" + heading + "\n\n" + sentence + "\n\n## Next\n\nText.\n"
+        assert find_reference_spans(text) == []
+
+    @pytest.mark.parametrize(
+        "entry",
+        [
+            "First, M. B. (2004). A title. University Press.",
+            "Smith, J. (2020). What we know is not what we do. Journal of Things, 12(3): 45–67.",
+        ],
+    )
+    def test_one_entry_with_a_surname_or_title_of_common_words_is_a_list(self, entry):
+        before, after = "# T\n\nBody.\n\n", "## Next\n\nText.\n"
+        assert kept(before + "## Selected References\n\n" + entry + "\n\n" + after) == before + after
+
+    def test_numbered_notes_that_wrap_are_counted_by_item(self):
+        notes = (
+            "1. Abbott, J. (2001). A title.\n   Journal of Things,\n   pp. 4–5.\n2. Ibid., p. 9.\n"
+            "3. Barker, M. (2003). Another title.\n   Oxford University Press.\n"
+        )
+        text = "# T\n\nBody.\n\n## References and Notes\n\n" + notes + "\n## Next\n\nText.\n"
+        assert find_reference_spans(text) == []
+
+    @pytest.mark.parametrize(
+        "title",
+        ["Qu’est-ce que la justice? Ce qui est en jeu.", "Was ist Wissen? Eine Untersuchung.", "¿Qué es la filosofía? Lo que está en juego."],
+    )
+    def test_a_list_whose_titles_use_function_words_of_another_language_is_removed(self, title):
+        text = "".join(
+            f"Durand, J. ({1970 + i}). {title} Journal of Things, 12(3): {100 + i}–{120 + i}.\n" for i in range(40)
+        )
+        assert kept(text) == ""
+
+
 class TestATitleBeforeAnUnheadedList:
     """A short document: its title and a little text fall inside the dense stretch."""
 
@@ -478,7 +547,7 @@ class TestLoneWordsInAList:
     """A converter can put a fragment of a title on a line of its own, between blank lines."""
 
     @pytest.mark.parametrize("word", ["Methodology", "Results", "Discussion", "Index"])
-    @pytest.mark.parametrize("rest", [", 10(3): 200–211.", "and Theory, 4: 12–30.", ": A Reader, Oxford: Some Press."])
+    @pytest.mark.parametrize("rest", [", 10(3): 200–211.", ": A Reader, Oxford: Some Press.", ". Oxford: Some Press, 2001."])
     def test_a_title_fragment_that_reads_as_a_section_name_does_not_end_the_list(self, word, rest):
         rows = entries(15) + f"\n\n{word}\n\n{rest}\n\n" + entries(15, 15)
         text = "# T\n\n" + body(3000) + "\n\n" + rows + "\n"
