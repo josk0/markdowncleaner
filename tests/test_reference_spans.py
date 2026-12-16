@@ -761,6 +761,9 @@ class TestSpans:
 
         doc = body(40000) + "\n\n## References\n\n" + entries(300) + "\n\n## 16 A. Author\n\n" + entries(300, 300) + "\n\n"
         many = "## References\n\n" + TWO
+        # Every entry a heading, after a title with text of its own.
+        headed = ["# T\n\n" + body(2000) + "\n\n" + "".join("## " + author_year_entry(i) + "\n\n" for i in range(1500 * k)) for k in (1, 4)]
+        assert seconds(headed[1]) < 6 * max(seconds(headed[0]), 0.01)
         for unit, reps in ((doc, 4), (many, 1250)):
             t1, t4 = seconds(unit * reps), seconds(unit * reps * 4)
             assert t4 < 6 * max(t1, 0.01)

@@ -77,7 +77,7 @@ def parse_args(args: Optional[List[str]] = None) -> argparse.Namespace:
     parser.add_argument(
         "--keep-sections",
         action="store_true",
-        help="Don't remove sections like References, Acknowledgements, etc."
+        help="Don't remove sections by their heading (Acknowledgements, Funding, References). Reference lists are still found heuristically, unless --keep-references is given too"
     )
 
     parser.add_argument(

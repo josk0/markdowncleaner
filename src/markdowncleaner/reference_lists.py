@@ -847,14 +847,19 @@ def _heads_the_list(text: str, k: int, x: int, y: int, md: _Markdown) -> bool:
     # A heading that is itself a piece of an entry (a year, a page range) is no title.
     hs = md.starts[k - 1]
     title = not cites(hs, min(md.starts[k], hs + _LONG_LINE))
-    seen = 0
+    seen = headings = 0
     while seen < 3 and k < len(md.lines) and md.starts[k] < y:
         ls, le = md.starts[k], min(md.starts[k + 1], len(text))
         k += 1
         if not text[ls:le].strip():
             continue
         if ls in md.heading_at:
-            continue  # headings that follow one another are decided together
+            # Headings that follow one another are decided together; a long run of them
+            # is a list whose entries the converter made headings, or no list at all.
+            headings += 1
+            if headings > 3:
+                return not title
+            continue
         seen += 1
         if _resumes_list(text, ls, le, x, y):
             return True

@@ -133,7 +133,7 @@ markdowncleaner input.md --keep-references --keep-sections
 - `--keep-short-lines`: Don't remove lines shorter than minimum length
 - `--min-line-length`: Minimum line length to keep (default: 70)
 - `--keep-bad-lines`: Don't remove lines matching bad line patterns
-- `--keep-sections`: Don't remove sections like References, Acknowledgements
+- `--keep-sections`: Don't remove sections by their heading (Acknowledgements, Funding, References). Reference lists are still found heuristically, unless `--keep-references` is given too
 - `--keep-duplicate-headlines`: Don't remove duplicate headlines
 - `--keep-footnotes`: Don't remove footnote references in text
 - `--no-replacements`: Don't perform text replacements
