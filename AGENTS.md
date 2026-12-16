@@ -42,7 +42,7 @@ This is a Python package for cleaning markdown documents, particularly academic 
   12. Line break crimping (rejoining PDF-broken lines)
   13. Empty line contraction
 
-- **`src/markdowncleaner/reference_lists.py`**: `find_reference_spans(text)` returns the character ranges of reference lists: the sections under list headings, joined with stretches found by their density of years and citation cues (ported from the zotero-mcp detector; its tests are `tests/test_reference_lists.py`, the Markdown-specific ones `tests/test_reference_spans.py`). Reference headings are named in two places: for this step in `_LIST_NAMES`, `_SHORT_LIST_NAME` and `_MIXED_NAMES`, and for section removal in the YAML (`sections_to_remove`). By default the YAML patterns remove a matching section whatever this step decided
+- **`src/markdowncleaner/reference_lists.py`**: `find_reference_spans(text)` returns the character ranges of reference lists: the sections under list headings, joined with stretches found by their density of years and citation cues (ported from the zotero-mcp detector; its tests are `tests/test_reference_lists.py`, the Markdown-specific ones `tests/test_reference_spans.py`). Reference headings are named in two places: for this step in `_SURE_LIST_NAMES`, `_LIST_NAMES` (adds `Literatur`, which needs an entry under it), `_SHORT_LIST_NAME` and `_MIXED_NAMES`, and for section removal in the YAML (`sections_to_remove`). By default the YAML patterns remove a matching section whatever this step decided
 
 - **`src/markdowncleaner/_markdown.py`**: `_fence_mask()` and `_heading_levels()`
 
