@@ -47,8 +47,9 @@ def _heading_levels(lines: list[str]) -> list[int]:
     return levels
 
 
-# Inline code span on one line: a run of backticks, closed by a run of the same length
-_CODE_SPAN_REGEX = re.compile(r'(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)')
+# Inline code span on one line: a run of backticks, closed by a run of the same length.
+# An escaped backtick opens none.
+_CODE_SPAN_REGEX = re.compile(r'(?<![`\\])(`+)(?!`).+?(?<!`)\1(?!`)')
 # Starts of private-use ranges for the placeholders of _mask_code (18 characters each)
 _MASK_BASES = (0xE000, 0xF000, 0xF100, 0xF700)
 

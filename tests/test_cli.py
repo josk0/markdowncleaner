@@ -112,6 +112,13 @@ class TestCLI(unittest.TestCase):
         self.assertEqual(main([str(f), "-o", str(link)]), 1)
         self.assertEqual(f.read_text(encoding="utf-8"), self.ORIGINAL)
 
+    def test_main_refuses_a_hard_link_to_the_input(self):
+        f = self._input()
+        link = self.test_dir / "hard.md"
+        os.link(f, link)
+        self.assertEqual(main([str(f), "-o", str(link)]), 1)
+        self.assertEqual(f.read_text(encoding="utf-8"), self.ORIGINAL)
+
     def test_main_overwrites_the_input_with_the_flag(self):
         f = self._input()
         self.assertEqual(main([str(f), "-o", str(f), "--overwrite"]), 0)

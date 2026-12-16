@@ -179,15 +179,15 @@ class MarkdownCleaner:
         # Replace strings for string
         if self.options.replace_within_lines:
             for k, v in self.patterns.replacements.items():
-                content = self._replace_within_lines(content, k, v)
+                content = self._replace_within_lines(content, k, v, keep=code_pattern[:1])
 
         # Replace footnote pattern (numbers at end of sentence) with '. '
         if self.options.remove_footnotes_in_text:
-            content = self._replace_within_lines(content, self.patterns.footnote_patterns, '. ')
+            content = self._replace_within_lines(content, self.patterns.footnote_patterns, '. ', keep=code_pattern[:1])
 
         # Remove remaining unwanted inline patterns (some may have been replaced by replacements)
         if self.options.remove_within_lines:
-            content = self._replace_within_lines(content, self.patterns.bad_inline_patterns, '')
+            content = self._replace_within_lines(content, self.patterns.bad_inline_patterns, '', keep=code_pattern[:1])
 
         content = _unmask_code(content, code_pieces, code_pattern)
 
@@ -235,7 +235,8 @@ class MarkdownCleaner:
         text = _DOUBLE_QUOTES_REGEX.sub('"', text)
         return text
 
-    def _replace_within_lines(self, text: str, patterns: str | Pattern | list[str | Pattern], replacement: str = '') -> str:
+    def _replace_within_lines(self, text: str, patterns: str | Pattern | list[str | Pattern], replacement: str = '',
+                              keep: str = '') -> str:
         """
         Removes multiple patterns from text, applying them sequentially.
 
@@ -243,6 +244,8 @@ class MarkdownCleaner:
             text (str): Input text to clean
             patterns (str | Pattern | list): Single regex pattern or list of regex patterns to remove
             replacement (str, optional): String to replace the matched patterns with. Defaults to ''.
+            keep (str, optional): A match that contains this string is left as it is. Used for the
+                placeholders of code, so that no pattern removes code along with its match.
 
         Returns:
             str: Text with all patterns removed or replaced
@@ -257,7 +260,11 @@ class MarkdownCleaner:
             if isinstance(pattern, str):
                 pattern = re.compile(pattern)
 
-            cleaned_text = pattern.sub(replacement, cleaned_text)
+            if keep and keep in cleaned_text:
+                cleaned_text = pattern.sub(
+                    lambda m: m.group(0) if keep in m.group(0) else m.expand(replacement), cleaned_text)
+            else:
+                cleaned_text = pattern.sub(replacement, cleaned_text)
         return cleaned_text
 
     def _remove_short_lines(self, multiline_string: str, length: int = 70) -> str:
@@ -477,7 +484,7 @@ class MarkdownCleaner:
 
                         # A word split by a hyphen goes on in lower case. Before a capital the
                         # word was cut off (page break, figure) and the next line is other text.
-                        cut_off = current_line.endswith('-') and next_line[0].isupper()
+                        cut_off = current_line.endswith('-') and not next_line[0].islower()
 
                         # Check all conditions
                         if (next_line[0].isalpha() and  # Starts with letter

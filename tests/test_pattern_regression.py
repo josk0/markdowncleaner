@@ -130,6 +130,7 @@ class TestSectionsToRemove(unittest.TestCase):
             "Funding Mechanisms for Public Research", "Contents of the Archive",
             "The Consumer Price Index", "Contributors to Inflation", "Licenses and Liability",
             "Checking References", "Cross References", "Preface to Kant's Critique",
+            "Preface to the debate over the critical edition",
             "Acknowledgement of Risk in Clinical Trials", "Notes on Method",
             "The Structure of Bibliography Databases", "Corresponding Author Bias",
             "A Dedication to Craft", "Keywords in Context", "Open Research Article Formats",
@@ -443,7 +444,7 @@ class TestBadLinesPatterns(unittest.TestCase):
 
 
 class TestAuthorYearLineRule(unittest.TestCase):
-    """The author-year rule takes an entry ('Kim, J. (1998). ...'), not prose that cites."""
+    """The author-year rule takes a spaced citation ('Kim , J . (1998) . ...'), not prose that cites."""
 
     def setUp(self):
         self.cleaner = MarkdownCleaner()
@@ -540,6 +541,11 @@ class TestMarkerRulesLengthLimit(unittest.TestCase):
                 self.assertGreater(len(self.PROSE + tail), 250)
                 self.assertFalse(self._removed(self.PROSE + tail))
 
+    def test_limit_is_250_characters(self):
+        self.assertTrue(self._removed("x" * 249 + "©"))
+        self.assertFalse(self._removed("x" * 250 + "©"))
+        self.assertFalse(self._removed("The database has a field named Published online: " + "value " * 50))
+
     def test_still_removes_short_boilerplate_lines(self):
         for line in [
             "Code is available at https://github.com/marcotcr/lime-experiments.",
@@ -616,6 +622,12 @@ class TestNumberedListItems(unittest.TestCase):
             "- 12. That some aspects of measurement are conventional is uncontroversial among philosophers.",
             "- 7. The Consumer Financial Protection Bureau (CFPB) publishes a list of specific reasons.",
             "7. The Consumer Financial Protection Bureau (CFPB) publishes a list of specific reasons.",
+            "- 2. Notebook design affects reproducibility.",
+            "- 3. Seed selection determines the sample.",
+            "- 4. Noteworthy cases are listed in the appendix.",
+            "- 2. We compare COVID-19 (2020) with earlier outbreaks.",
+            "3. We use the data from Phase 2 (2021) to validate the model.",
+            "- 2. ID. The identifier is assigned before enrollment.",
         ]:
             with self.subTest(line=line):
                 self.assertFalse(self._removed(line))
@@ -629,6 +641,10 @@ class TestNumberedListItems(unittest.TestCase):
             "- 140. Kiel Brennan-Marquez, Plausible Cause, 70 VAND. L. REV. 1249, 1280-97 (2017).",
             "- 15. Cf. the discussion in Part II of this article.",
             "15. But cf. Smith, at 12.",
+            "12 See Smith, at 14.", "- 3. Note that the court disagreed.", "12. Note 4 above.",
+            "100. Id. § 1691(d)(2)(B).",
+            "91. Fair Credit Reporting Act, 84 Stat. 1127 (1970) (codified as amended at 15 U.S.C.).",
+            "158. See, e.g., Leo Breiman, Statistical Modeling, 16 STAT. SCI. 199, 206 (2001); Lou et al.",
         ]:
             with self.subTest(line=line):
                 self.assertTrue(self._removed(line))
@@ -670,6 +686,18 @@ class TestPathAndImageRules(unittest.TestCase):
         ]:
             with self.subTest(line=line[:60]):
                 self.assertTrue(self._removed(line))
+
+    def test_image_with_text_on_its_line_loses_only_the_image(self):
+        line = "![Plot](data:image/png;base64,AAAA/BBB==) The outliers establish the main result of the study."
+        self.assertFalse(self._removed(line))
+        options = CleanerOptions()
+        options.remove_short_lines = False
+        result = MarkdownCleaner(options=options).clean_markdown_string(line)
+        self.assertNotIn("base64", result)
+        self.assertIn("The outliers establish the main result of the study.", result)
+
+    def test_removes_an_image_in_a_list_item(self):
+        self.assertTrue(self._removed("- ![](data:image/png;base64,AAAA)"))
 
     def test_keeps_an_ordinary_image_link(self):
         self.assertFalse(self._removed("![Figure 2: the pipeline](figures/pipeline.png)"))
@@ -780,6 +808,10 @@ class TestFootnoteMarkerAbbreviations(unittest.TestCase):
         ]:
             with self.subTest(text=text):
                 self.assertEqual(self.cleaner.clean_markdown_string(text), text)
+
+    def test_a_number_at_the_start_of_the_next_line_is_kept(self):
+        text = "We measured the effect in the first group.\n12 Samples were excluded from the second group."
+        self.assertEqual(self.cleaner.clean_markdown_string(text), text)
 
     def test_still_removes_markers(self):
         for text, expected in [

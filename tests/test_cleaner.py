@@ -291,6 +291,10 @@ class TestMarkdownCleaner(unittest.TestCase):
         self.assertNotIn("reaThe", result)
         self.assertIn("scientific rea-\nThe Generic Genome Browser.", result)
 
+    def test_crimp_joins_a_hyphen_only_before_a_lower_case_letter(self):
+        text = "\u8868\u793a\u65b9\u6cd5-\n\u7ed3\u679c\u7b26\u5408\u6b64\u524d\u7684\u9884\u6d4b. The next test confirms it."
+        self.assertIn("-\n", self.cleaner._crimp_linebreaks(text))
+
     def test_crimp_joins_a_dash_before_a_capitalised_line(self):
         text = "The result was clear \u2014\nThe committee had no doubt. It voted at once."
         self.assertIn("clear \u2014The committee", self.cleaner._crimp_linebreaks(text))
@@ -375,6 +379,27 @@ class TestInlineStepsLeaveCodeAlone(unittest.TestCase):
         self.assertNotIn(".12", result)
         self.assertNotIn(".3", result)
         self.assertIn("`f(x)`", result)
+
+    def test_code_inside_a_removable_parenthetical_is_kept(self):
+        text = f"{self.PROSE} (see `scores[12]` for details) and more text after it to the end.\n"
+        self.assertIn("`scores[12]`", self.cleaner.clean_markdown_string(text))
+
+    def test_a_pattern_that_crosses_lines_does_not_take_a_code_block(self):
+        code = "```python\nscores[12]\n```"
+        text = f"{self.PROSE} \\footnote{{Comment before the listing.\n\n{code}\n\n}} and more text after it.\n"
+        self.assertIn(code, self.cleaner.clean_markdown_string(text))
+
+    def test_an_escaped_backtick_opens_no_code_span(self):
+        text = f"{self.PROSE}. A literal \\` mark precedes `scores[12]` in the paragraph [7].\n"
+        result = self.cleaner.clean_markdown_string(text)
+        self.assertIn("`scores[12]`", result)
+        self.assertNotIn("[7]", result)
+
+    def test_many_code_spans_are_restored_in_place(self):
+        spans = [f"`a[{i}]`" for i in range(40)]
+        text = f"{self.PROSE}: " + " then ".join(spans) + " and that is all there is.\n"
+        result = self.cleaner.clean_markdown_string(text)
+        self.assertIn(" then ".join(spans), result)
 
     def test_a_lone_backtick_protects_nothing(self):
         text = f"{self.PROSE} with a stray ` mark [12] and more text after it to the end.\n"
