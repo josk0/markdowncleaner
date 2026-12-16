@@ -612,8 +612,13 @@ def _stands_as_heading(text: str, pos: int) -> bool:
 #: A stretch is running text, however many citations it holds, when at least this share of
 #: its words are ones that titles and author lists rarely use ("is", "that", "we", "not").
 PROSE_MIN = 0.06
+# English, then German, French and Spanish. Words that are also common in titles or in
+# references in another of these languages are left out ("war", "no", "son", "era").
 _PROSE_WORD = re.compile(
-    r"\b(?:is|are|was|were|that|this|not|we|it|which|but|they|would|can|could|has|have|there|because|if)\b"
+    r"\b(?:is|are|was|were|that|this|not|we|it|which|but|they|would|can|could|has|have|there|because|if"
+    r"|ist|sind|waren|dass|daß|nicht|wir|aber|kann|haben|wird|wurde|weil|wenn|sich"
+    r"|est|sont|était|qui|que|ne|pas|nous|ils|mais|peut|ont|cette|parce|donc"
+    r"|es|pero|puede|porque|sino|está|fue|hemos)\b"
 )
 # The same at the start of a sentence too ("This", "It", "We").
 _PROSE_WORD_ANY_CASE = re.compile(_PROSE_WORD.pattern, re.I)

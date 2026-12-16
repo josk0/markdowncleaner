@@ -406,6 +406,52 @@ class TestHeadingsAfterAList:
         assert kept(text).endswith(section)
 
 
+class TestOtherLanguages:
+    """Running text that cites densely is told from a list in German, French and Spanish too."""
+
+    PROSE = {
+        "fr": [
+            "Selon Boltanski et Thévenot ({y}, p. {p}), les acteurs mobilisent des principes qui ne sont pas réductibles à l'intérêt.",
+            "Comme le montre Latour ({y}, pp. {p}–{q}), ce cadre est discuté, mais il reste utile pour l'analyse.",
+            "Pour Bourdieu ({y}, p. {p}), la distinction opère autrement, parce que les agents ne la perçoivent pas.",
+        ],
+        "de": [
+            "Wie J. K. Abbott ({y}, S. {p}) zeigte, hat die Kommission nicht entschieden, weil die Mitglieder uneinig waren.",
+            "Luhmann ({y}, S. {p}–{q}) meint dagegen, dass dies ein Problem der Beobachtung ist und nicht der Handlung.",
+            "Nach Habermas ({y}, S. {p}) kann man das auch anders sehen, wenn die Geltungsansprüche geklärt sind.",
+        ],
+        "es": [
+            "Según Ortega ({y}, p. {p}), la masa no es una clase social, sino un modo de ser que se impone.",
+            "Como muestra Zambrano ({y}, pp. {p}–{q}), este marco es discutido, pero sigue siendo útil para el análisis.",
+            "Para Unamuno ({y}, p. {p}), la cuestión está en otra parte, porque los agentes no la perciben.",
+        ],
+    }
+    ENTRIES = {
+        "fr": "{a}, J. ({y}). La justification et l'économie des grandeurs, tome {i}. Revue française de sociologie, {i}(3), {p}–{q}.",
+        "de": "{a}, H. ({y}). Die Ordnung der Dinge und das Problem der Begründung, Teil {i}. Zeitschrift für Soziologie, {i}(3), {p}–{q}.",
+        "es": "{a}, M. ({y}). La rebelión de las masas y el problema de la técnica, parte {i}. Revista de Occidente, {i}(3), {p}–{q}.",
+    }
+
+    def prose(self, lang: str, n: int, sep: str) -> str:
+        forms = self.PROSE[lang]
+        return sep.join(forms[i % 3].format(y=1970 + i, p=10 + i, q=14 + i) for i in range(n))
+
+    @pytest.mark.parametrize("lang", ["fr", "de", "es"])
+    @pytest.mark.parametrize("sep", [" ", "\n", "\n\n"])
+    def test_citing_prose_is_kept(self, lang, sep):
+        text = "# T\n\n" + body(3000) + "\n\n" + self.prose(lang, 36, sep) + "\n\n" + body(1500, 3) + "\n"
+        assert find_reference_spans(text) == []
+
+    @pytest.mark.parametrize("lang", ["fr", "de", "es"])
+    @pytest.mark.parametrize("heading", ["", "## Literatur\n\n"])
+    def test_a_list_with_titles_in_that_language_is_removed(self, lang, heading):
+        rows = "\n\n".join(
+            self.ENTRIES[lang].format(a=SURNAMES[i % 16], y=1970 + i, i=i + 1, p=100 + i, q=120 + i) for i in range(30)
+        )
+        text = "# T\n\n" + body(3000) + "\n\n" + heading + rows + "\n"
+        assert removed(text).count("({}).".format(1999)) == 1 and removed(text).count("(3), ") >= 28
+
+
 class TestATitleBeforeAnUnheadedList:
     """A short document: its title and a little text fall inside the dense stretch."""
 
