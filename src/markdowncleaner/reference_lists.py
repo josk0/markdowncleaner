@@ -296,9 +296,22 @@ _LONG_LINE = 400
 
 _RUN_GAP = 300  # most chars between two signs inside run-together entries
 _LINE_BREAK = re.compile(r"[\n\f]")
+# How an entry opens. A surname may carry particles ("de Waal", "van der Berg") and
+# letters beyond ASCII ("Östlund"); an author may be a full name or an organisation.
+_UPPER = "A-ZÀ-ÖØ-ÞĀĂĄĆČĎĐĒĚĘĞĢĪİĶŁĽŃŇŅŌŐŒŘŚŠŞȘŤȚŪŮŰŲŹŻŽ"
+_PARTICLES = r"(?:(?i:de|del|della|der|den|di|da|dos|du|la|le|ten|ter|van|von|zu|al|el|bin|ibn)[ \t]+){0,3}"
+_SURNAME = _PARTICLES + rf"[{_UPPER}][\w'’\u2010\u2011-]+"
 _ENTRY_START = re.compile(
-    r"[ \t]*(?:[-*+•][ \t]+)?(?:[*_]+[ \t]*)?(?:\[?\d{1,3}[\].)]|\d{1,3}\s+[A-Z][\w'’-]+\s[A-Z]{1,3}\b|[A-Z][\w'’\u2010\u2011-]+,\s"
-    r"|[A-Z][\w'’.-]+(?: [A-Z][\w'’.-]+){1,3},|[—–-]{2,}|_{3,}|—)"
+    r"[ \t]*(?:[-*+•][ \t]+)?(?:[*_]+[ \t]*)?(?:"
+    r"\[?\d{1,3}[\].)]"  # 1.  1)  [1]
+    rf"|\d{{1,3}}\s+{_SURNAME}(?:,\s|\s[{_UPPER}]{{1,3}}\b)"  # 1 Smith, John.  1 Smith JA
+    rf"|{_SURNAME},\s"  # Smith, J.
+    rf"|[{_UPPER}][\w'’.-]+(?: [{_UPPER}][\w'’.-]+){{1,3}},"  # John Smith,
+    rf"|{_SURNAME}\s[{_UPPER}]{{1,3}}\b\.?(?:,|\s\()"  # Smith J. (2020)  Smith JA, Jones B
+    rf"|[{_UPPER}][\w&'’.-]*(?: [\w&'’.-]+){{0,5}}\.\s\((?:1[89]|20)\d\d"  # World Health Organization. (2019)
+    rf"|[{_UPPER}][\w'’-]+(?: [{_UPPER}][\w'’.-]+){{1,2}}\.\s"  # Ada Lovelace. A title.
+    r"|\[[^\]\n]{1,60}\]\s"  # [Smith 2019]
+    r"|[—–-]{2,}|_{3,}|—)"
 )
 _SENTENCE_LINE = re.compile(r"[ \t]*[A-Z][^\n]*[.!?][\"”’)]?[ \t]*\r?\n?$")
 # A year as an entry carries it: "(2001)" or "..., 2018." (not "in 2020.").

@@ -114,6 +114,45 @@ class TestHeadedLists:
         text = "# Title\n\nSome body text.\n\n" + heading + "\n\n" + sentence + "\n\n## Appendix\n\nMore text.\n"
         assert find_reference_spans(text) == []
 
+    @pytest.mark.parametrize("heading", ["## Selected References", "## Notes and References", "## References and Notes"])
+    @pytest.mark.parametrize(
+        "opening",
+        [
+            "Östlund, A. (2019).",
+            "Łukasiewicz, J. (2019).",
+            "de Waal, F. (2019).",
+            "van der Berg, J. (2019).",
+            "von Neumann, J., and Morgenstern, O. (2019).",
+            "O'Neill, O. (2019).",
+            "1 Smith, John. (2019).",
+            "Smith J. (2019).",
+            "Smith JA, Jones B (2019)",
+            "Ada Lovelace. (2019).",
+            "World Health Organization. (2019).",
+            "OECD. (2019).",
+            "[Smith 2019] J. Smith.",
+            "[Smi19] J. Smith (2019).",
+        ],
+    )
+    def test_entries_in_other_forms_are_seen_under_a_phrase_or_mixed_heading(self, heading, opening):
+        rows = "\n\n".join(f"{opening} A title about committees, part {i}. Journal of Things, {i}(2), 10{i}–12{i}." for i in (1, 2, 3))
+        before, after = "# Title\n\nSome body text.\n\n", "## Appendix\n\nMore text.\n"
+        assert kept(before + heading + "\n\n" + rows + "\n\n" + after) == before + after
+
+    @pytest.mark.parametrize("heading", ["## Checking References", "## Notes and References"])
+    @pytest.mark.parametrize(
+        "sentence",
+        [
+            "World Health Organization. It was founded in 1948 and publishes guidance.",
+            "Ada Lovelace. She wrote the notes that are now famous in 1843.",
+            "[Editor's note] The following remarks were added in 2019 by the editors.",
+            "de Waal has argued (2019) that this is not so.",
+        ],
+    )
+    def test_running_text_that_opens_like_those_forms_is_kept(self, heading, sentence):
+        text = "# Title\n\nSome body text.\n\n" + heading + "\n\n" + sentence + "\n\n## Appendix\n\nMore text.\n"
+        assert find_reference_spans(text) == []
+
     def test_the_section_runs_to_the_next_heading_of_its_level_or_above(self):
         text = "# T\n\nBody.\n\n## References\n\n" + TWO + "### Further Reading\n\n" + TWO
         assert kept(text + "## Next\n\nText.\n") == "# T\n\nBody.\n\n## Next\n\nText.\n"
