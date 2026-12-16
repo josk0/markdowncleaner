@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Fixed
+- **Section patterns match the whole heading.** The default `sections_to_remove` patterns matched anywhere in a heading, so `Funding` removed a section titled `Funding Mechanisms for Public Research`, `Contents` removed `Contents of the Archive`, and `Index` removed `The Consumer Price Index`. Each name now matches only a heading that consists of it, with an optional section number (`6. Funding`, `VII. References`) and a closing `.` or `:`. Named variants are still removed: `Funding information`, `Acknowledgements and Funding`, `Selected References`, `Notes and References`, `Annotated Bibliography`, `Subject Index`, `List of Contributors`, `Preface to the Second Edition`. A heading with other words around a name is kept (`Checking References`, `Annotated Bibliography of Sources`). Custom patterns are matched as before
+- `Author's Note` and `Licence` headings are removed like `Authors' Note` and `License`
+- The GLYPH replacements also cover codes with one bracket escaped (`GLYPH&lt;28>`) and the plain `GLYPH<133>`
+
 ## 0.5.0 - 2026-12-16
 
 Heuristic reference removal now finds reference lists as whole stretches of text, in place of the line-by-line scorer. No option, flag or default changes its name or its value. Cleaned output will differ from 0.4.0, and 0.4.0 output cannot be reproduced exactly.

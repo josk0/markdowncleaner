@@ -120,6 +120,48 @@ class TestSectionsToRemove(unittest.TestCase):
         result = self.cleaner.clean_markdown_string(text)
         self.assertNotIn("# Disclosure statement", result)
 
+    def _section_kept(self, heading):
+        text = f"# Paper\nContent.\n\n## {heading}\nBody of the section.\n\n## Next\nMore."
+        return "Body of the section." in self.cleaner.clean_markdown_string(text)
+
+    def test_keeps_body_sections_that_contain_a_pattern_name(self):
+        # The name patterns match the whole heading, not a part of it
+        for heading in [
+            "Funding Mechanisms for Public Research", "Contents of the Archive",
+            "The Consumer Price Index", "Contributors to Inflation", "Licenses and Liability",
+            "Checking References", "Cross References", "Preface to Kant's Critique",
+            "Acknowledgement of Risk in Clinical Trials", "Notes on Method",
+            "The Structure of Bibliography Databases", "Corresponding Author Bias",
+            "A Dedication to Craft", "Keywords in Context", "Open Research Article Formats",
+            "About the Author Function", "General Rights and Duties", "Endnotes as Genre",
+            "License to Kill", "Why Works Cited Lists Fail", "Research Article Retractions",
+            "Disclosure Statements in Finance", "Indexing the Index",
+        ]:
+            with self.subTest(heading=heading):
+                self.assertTrue(self._section_kept(heading))
+
+    def test_removes_whole_heading_names_and_their_variants(self):
+        for heading in [
+            "Funding", "Funding.", "Funding information", "Funding statement", "Funding sources",
+            "6. Funding", "6 Funding", "VII. Acknowledgements", "Acknowledgments",
+            "Acknowledgements and Funding", "Funding and Acknowledgments",
+            "References", "References:", "8.References", "IX. REFERENCES", "Selected References",
+            "Notes and References", "Bibliography", "Select Bibliography", "Selected Bibliography",
+            "Annotated Bibliography", "Works Cited", "Notes", "Notes:", "Endnotes",
+            "Citations: 12", "Index", "Subject Index", "Name Index", "Author Index",
+            "Preface", "Preface to the Second Edition", "Preface to the Fourth Edition",
+            "Contents", "Table of Contents", "List of Figures", "List of Tables",
+            "Contributors", "List of Contributors", "Notes on Contributors", "About the Contributors",
+            "About the author", "About the authors", "Author Biography", "Author Biographies",
+            "Authors' Note", "Author's Note", "Author Note", "Corresponding author",
+            "License", "Licence", "Dedication", "Dedication:", "ORCID", "ORCID iDs", "Keywords",
+            "Declaration of Competing Interest", "Declaration of Conflicting Interests",
+            "Published by: Wiley", "Provided by: The Library", "pdf version of the entry Kant",
+            "ACM Reference Format:", "CCS Concepts", "Research Article", "Disclosure statement",
+        ]:
+            with self.subTest(heading=heading):
+                self.assertFalse(self._section_kept(heading))
+
     def test_removes_authors_note(self):
         # Section removal handles this via sections_to_remove patterns
         text = "# Paper\nContent.\n\n# Authors Note\nNote here."

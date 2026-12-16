@@ -3,78 +3,102 @@
 # Patterns matched against markdown heading text (regex, case-insensitive)
 # ============================================================
 sections_to_remove:
+  # A name matches the whole heading: 'Funding' removes '## Funding' and '## 6. Funding:',
+  # but not '## Funding Mechanisms'. Each pattern has the same frame: an optional section
+  # number (7, 7., VII.) before the name and an optional '.' or ':' after it.
   # --- References & Bibliography ---
   - |-
-    References\s?\.?$
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?(?:Selected\s+)?References[.:]?$
   - |-
-    \s?\d{1,2}\.\s*References\s?$
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Notes\s+and\s+References[.:]?$
   - |-
-    Bibliography\s?
-  - Works Cited
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?(?:Select(?:ed)?\s+|Annotated\s+)?Bibliography[.:]?$
   - |-
-    ^\s?Notes\s?:?\.?$
-  - Endnotes
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Works\s+Cited[.:]?$
   - |-
-    Citations:
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Notes[.:]?$
   - |-
-    Index\s?$
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Endnotes[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?(?:(?:Subject|Name|Author|General)\s+)?Index[.:]?$
 
   # --- Academic Boilerplate ---
   - |-
-    Acknowledge?ments?\s?$
-  - Declaration of Competing Interest
-  - Declaration of Conflicting Interests
-  - Compliance with Ethical Standards
-  - Funding
-  - Funding information
-  - Credit authorship contribution statement
-  - Disclosure statement
-  - ORCID
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Acknowledge?ments?[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Acknowledge?ments?\s+and\s+Funding[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Funding\s+and\s+Acknowledge?ments?[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Declaration\s+of\s+Competing\s+Interests?[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Declaration\s+of\s+Conflicting\s+Interests?[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Compliance\s+with\s+Ethical\s+Standards[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Funding(?:\s+(?:information|statement|sources))?[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Credit\s+authorship\s+contribution\s+statement[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Disclosure\s+statement[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?ORCID(?:\s+iDs?)?[.:]?$
 
   # --- Author Info ---
   - |-
-    ^\bauthors?[\''']?\s+note\b
-  - Author Biographies
-  - Author Biography
-  - About the author
-  - About the Contributors
-  - Corresponding author
-  - Contributors
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Author(?:s|['’]s|s['’])?\s+Notes?[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Author\s+Biograph(?:y|ies)[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?About\s+the\s+authors?[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Corresponding\s+authors?[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?(?:(?:List\s+of|Notes\s+on|About\s+the)\s+)?Contributors[.:]?$
 
   # --- Table of Contents & Lists ---
-  - Contents
-  - Table of Contents
-  - List of Figures
-  - List of Tables
-  - List of Illustrations
-  - List of Key Terms
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?(?:Table\s+of\s+)?Contents[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?List\s+of\s+(?:Figures|Tables|Illustrations|Key\s+Terms)[.:]?$
 
   # --- Metadata & Keywords ---
   - |-
-    ^\s?Keywords\s?\.?$
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Keywords[.:]?$
   - |-
-    Correspondence\s?$
-  - RESEARCH ARTICLE
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Correspondence[.:]?$
   - |-
-    ACM\s?Reference\s?Format
-  - CCS CONCEPTS
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Research\s+Article[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?ACM\s?Reference\s?Format[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?CCS\s+Concepts[.:]?$
 
   # --- Publisher-Specific ---
-  - Oxford Scholarship Online
-  - University Press Scholarship Online
-  - pdf version of the entry
-  - License
   - |-
-    Dedication:?$
-  - Citing this paper
-  - General rights
-  - PLEASE SCROLL DOWN FOR ARTICLE
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Oxford\s+Scholarship\s+Online[.:]?$
   - |-
-    Provided by:
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?University\s+Press\s+Scholarship\s+Online[.:]?$
   - |-
-    Published by:
-  - Preface
-  - Note on sources
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Licen[sc]e[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Dedication[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Citing\s+this\s+paper[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?General\s+rights[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?PLEASE\s+SCROLL\s+DOWN\s+FOR\s+ARTICLE[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Preface(?:\s+to\s+the\s+.+\s+edition)?[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|[IVXLC]{1,7}[.)]?\s+)?Note\s+on\s+sources[.:]?$
+
+  # --- Headings that carry text after the name ---
+  - |-
+    ^pdf\s+version\s+of\s+the\s+entry\b
+  - |-
+    ^(?:Citations|Provided\s+by|Published\s+by)\s*:
 
   # --- Document ID Pattern (hyphenated alphanumeric strings) ---
   - |-

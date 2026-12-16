@@ -423,7 +423,7 @@ class TestReviewFixes(unittest.TestCase):
 
     def test_acm_reference_format_section_removed(self):
         text = "## ACM Reference Format\nSome citation text\n## Next\nkept"
-        acm = next(p for p in self.cleaner.patterns.sections_to_remove if p.startswith("ACM"))
+        acm = next(p for p in self.cleaner.patterns.sections_to_remove if "ACM" in p)
         result = self.cleaner._remove_sections(text, acm)
         self.assertNotIn("Some citation text", result)
 
