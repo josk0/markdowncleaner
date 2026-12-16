@@ -335,6 +335,16 @@ _SURE_ENTRY_START = re.compile(
     rf"|[{_UPPER}][\w'’.-]+(?: [{_UPPER}][\w'’.-]+){{1,3}},"
     r"|[—–-]{2,}|_{3,}|—)"
 )
+# An entry that names its author first, after an optional bullet or number: "Smith, J.",
+# "John Smith,", "Smith JA", a dash for the same author. Not a title or another dated
+# item ("3. Regional infrastructure grant (2020).").
+_AUTHOR_FIRST = re.compile(
+    r"[\s]*(?:[-*+•][ \t]+)?(?:[*_]+[ \t]*)?(?:\[?\d{1,3}[\].)]?[ \t]+)?(?:"
+    rf"{_SURNAME},\s"
+    rf"|[{_UPPER}][\w'’.-]+(?: [{_UPPER}][\w'’.-]+){{1,3}},"
+    rf"|{_SURNAME}\s[{_UPPER}]{{1,3}}\b"
+    r"|[—–-]{2,}|_{3,}|—)"
+)
 # "Smith, J." at the start of a line, and a year set as entries set it: "(2001)." or ", 2018."
 _SURNAME_AND_INITIAL = re.compile(rf"[ \t]*(?:[-*+•][ \t]+)?{_SURNAME},\s+[{_UPPER}]\.")
 _YEAR_AS_IN_ENTRY = re.compile(r"\((?:1[89]|20)\d\d[a-z]?\)[.,:]|, (?:1[89]|20)\d\d[a-z]?\.")
@@ -415,6 +425,7 @@ def _snap_end(text: str, a: int, b: int) -> int:
         pos = nle
     lo = max(a, b - WINDOW)
     end = None
+    prose_at = None  # the first of the paragraphs of running text met on the way back
     le = hi
     while le > lo:
         ls = max(text.rfind("\n", lo, le - 1), text.rfind("\f", lo, le - 1)) + 1 if le - 1 > lo else lo
@@ -439,16 +450,15 @@ def _snap_end(text: str, a: int, b: int) -> int:
                 stop = text.find(". ", last - 1, eol.start() if eol else limit)
                 end = stop + 2 if stop != -1 else eol.end() if eol else min(b, le)
             break
-        if (
-            _entry_line(text, ls, le, a)
-            and (_entry_starts(text, ls, a) or not _after_prose(text, lo, ls))
-            and not _opens_a_prose_paragraph(text, ls, le, a)
-        ):
-            end = le
-            break
+        if _entry_line(text, ls, le, a) and (_entry_starts(text, ls, a) or not _after_prose(text, lo, ls)):
+            if not _opens_a_prose_paragraph(text, ls, le, a):
+                end = le
+                break
+            prose_at = ls
         le = ls
     if end is None:
-        return min(b, n)
+        # No entry line found: the end stays, but not past running text that was met.
+        return min(b, n) if prose_at is None else prose_at
     # A heading in the last block or past it starts what follows the list, unless the line
     # after it reads as an entry (then it was the wrapped first line of one).
     for m in _line_matches(_HEADING_LIKE, text, max(a, b - STEP), end):
@@ -711,12 +721,13 @@ def _reads_as_prose(text: str, a: int, b: int, other_languages: bool = False) ->
 _NOT_A_BREAK = re.compile(r"[^\r\n\f]")
 # A row of a pipe table with two columns or more: "| a | b |", also the delimiter row
 # "|---|---|". A converter can set a page of a list as a table of one column; that is text.
-_TABLE_ROW = re.compile(r"[ \t]*\|[^|\n]*\|.*\|[ \t]*\r?$")
+# (An escaped pipe, "\\|", is text of a cell.)
+_TABLE_ROW = re.compile(r"[ \t]*\|(?:[^|\\\n]|\\.)*\|.*(?<!\\)\|[ \t]*\r?$")
 
 
 class _Markdown:
     """The lines of a text with their offsets, its ATX headings, and its fenced code and
-    table rows (``fenced``)."""
+    (``code``), and both with its table rows (``fenced``)."""
 
     def __init__(self, text: str) -> None:
         # Not splitlines(): offsets must add up. A page break ends a line, as in the patterns.
@@ -733,9 +744,11 @@ class _Markdown:
             for i, lv in enumerate(self.levels)
             if lv and (_ATX_LIST_HEADING.match(self.lines[i]) or _ATX_MIXED_HEADING.match(self.lines[i]))
         }
-        # Rows of a table count as fenced code does: a table is no list, whatever years
-        # and names its cells hold. One row alone is no table.
         masked = _fence_mask(self.lines)
+        self.code = [(self.starts[i], self.starts[i + 1]) for i, f in enumerate(masked) if f]
+        # For the density of a stretch, rows of a table count as fenced code does: a
+        # table is no list, whatever years and names its cells hold. One row alone is no
+        # table. (What a section under a heading holds is judged with its tables.)
         rows = [bool(_TABLE_ROW.match(line)) and not f for line, f in zip(self.lines, masked)]
         for i, row in enumerate(rows):
             if row and ((i > 0 and rows[i - 1]) or (i + 1 < len(rows) and rows[i + 1])):
@@ -773,13 +786,15 @@ class _Markdown:
                     break
         return False
 
-    def without_fenced(self, text: str) -> str:
-        """``text`` with the fenced lines and table rows blanked, offsets unchanged: what
-        is in code or in a table is no evidence of a list and holds no heading."""
-        if not self.fenced:
+    def without_fenced(self, text: str, tables: bool = True) -> str:
+        """``text`` with the fenced lines blanked, and with ``tables`` the table rows too,
+        offsets unchanged: what is in code or in a table is no evidence of a list and
+        holds no heading."""
+        blank = self.fenced if tables else self.code
+        if not blank:
             return text
         pieces, at = [], 0
-        for a, b in self.fenced:
+        for a, b in blank:
             pieces += [text[at:a], _NOT_A_BREAK.sub(" ", text[a:b])]
             at = b
         pieces.append(text[at:])
@@ -1123,8 +1138,10 @@ def _density_spans(text: str, md: _Markdown | None = None) -> list[tuple[int, in
         for x, y in _segments(text, a, max(b, raw_b)):
             # A heading that ends the list is not the end of the stretch: what follows it
             # is examined as a stretch of its own, as a list without a heading would be.
-            # It must open with an entry and show entries beyond doubt: text under a new
-            # heading that cites in every sentence, or a bibliographic essay, does not.
+            # It must be long enough by itself, open with an entry that names its author
+            # first, and show entries beyond doubt: text under a new heading that cites in
+            # every sentence, a bibliographic essay or a numbered register of dated items
+            # does not.
             # (A few times only: every round reads the rest of the segment.)
             for rest in range(_MAX_RESTS + 1):
                 # A stop where the stretch starts leaves nothing of it, unless it heads a
@@ -1167,7 +1184,7 @@ def _density_spans(text: str, md: _Markdown | None = None) -> list[tuple[int, in
                 )
                 notes = carried or _is_notes(text, x, y) or md.under_notes_heading(x, list_heads)
                 # A short piece is too little to start a notes run on, but goes on with one.
-                if notes and (carried or y - x >= MIN_SPAN):
+                if notes and not rest and (carried or y - x >= MIN_SPAN):
                     notes_end = y
                     notes_last = (_entry_number_range(text[x:y]) or (0, notes_last))[1]
                 # What is removed, [start, y_cut), is what must be long enough and read as a list.
@@ -1176,15 +1193,24 @@ def _density_spans(text: str, md: _Markdown | None = None) -> list[tuple[int, in
                     y - x >= MIN_SPAN
                     and (kept_len >= MIN_SPAN - STEP or (kept_len >= MIN_SPAN // 2 and _has_entries(text, start, y_cut)))
                     and not notes
-                    and (after_prose == x or _has_entries(text, start, y_cut))
-                    and (not strict or (_entry_starts(text, start, x, y_cut) and _shows_entries(text, start, y_cut)))
+                    and (after_prose == x or (_has_entries(text, start, y_cut) and _AUTHOR_FIRST.match(text, start)))
+                    and (
+                        not strict
+                        or (
+                            kept_len >= MIN_SPAN - STEP
+                            and _AUTHOR_FIRST.match(text, start)
+                            and _entry_starts(text, start, x, y_cut)
+                            and _shows_entries(text, start, y_cut)
+                        )
+                    )
                     and not _reads_as_prose(text, start, y_cut, other_languages=not _shows_entries(text, start, y_cut))
                 ):
                     if spans and spans[-1][1] == start:
                         spans[-1] = (spans[-1][0], y_cut)
                     else:
                         spans.append((start, y_cut))
-                if not (x < y_cut < fenced and y_cut in md.heading_at):
+                # Notes stay notes after a heading inside them.
+                if notes or not (x < y_cut < fenced and y_cut in md.heading_at):
                     break
                 x = y_cut
     return spans
@@ -1195,7 +1221,7 @@ def find_reference_spans(text: str) -> list[tuple[int, int]]:
     if not text:
         return []
     md = _Markdown(text)
-    md.sections = _heading_spans(md.without_fenced(text), md)
+    md.sections = _heading_spans(md.without_fenced(text, tables=False), md)
     spans: list[tuple[int, int]] = []
     for a, b in sorted(md.sections + _density_spans(text, md)):
         if spans and a <= spans[-1][1]:

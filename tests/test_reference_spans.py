@@ -1139,3 +1139,70 @@ class TestAClosingStatementBeforeAnUnheadedList:
         for pad in range(0, 250, 50):
             text = "## Intro\n\n" + body(1600) + "x" * pad + "\n\n## Appendix B\n\n" + rows + "\n"
             assert find_reference_spans(text) == [], pad
+
+
+class TestWhatTheNewRulesMustNotDelete:
+    """Regressions found in review of the rules above."""
+
+    B = "Smith, J. (2020). Regional Voting Records. City Press, pp. 12–14.\n"
+
+    @staticmethod
+    def register(n: int) -> str:
+        """Numbered and dated items that are no references."""
+        return "".join(
+            f"{i}. Regional infrastructure grant (2020). Award register printed by City Press, pp. 12–14.\n"
+            for i in range(1, n + 1)
+        )
+
+    @staticmethod
+    def note(i: int, formula: bool = False) -> str:
+        return (
+            f"{i}. " + ("See " if formula else "")
+            + "Smith, J. (2020). Regional Voting Records and Municipal Elections. City Press, pp. 12–14.\n"
+        )
+
+    def test_a_table_counts_for_what_a_mixed_section_holds(self):
+        text = (
+            "## Notes and References\n\n| what we have | where it is |\n| --- | --- |\n| we have it | it is there |\n\n"
+            "Smith, J. (2020). City Press.\n"
+        )
+        assert find_reference_spans(text) == []
+
+    def test_an_escaped_pipe_does_not_make_a_table_of_one_column(self):
+        text = "| Smith, J. (2020). Voting \\| Rules. City Press, pp. 12–14. |\n" * 40
+        assert removed(text).count("Smith") == 40
+
+    def test_text_after_paragraphs_that_were_no_entries_is_kept(self):
+        sentence = "This survey documents regional voting patterns from 2020 for Cambridge University Press."
+        text = (sentence.ljust(98) + "\n\n") * 31 + "Keep this note.".ljust(99) + "\n"
+        assert "Keep this note." in kept(text)
+
+    def test_a_numbered_register_after_citing_paragraphs_is_kept(self):
+        text = ("We have shown that this is relevant (2020, p. 12). " * 20).rstrip() + "\n\n" + self.register(26)
+        assert find_reference_spans(text) == []
+
+    def test_a_numbered_register_under_a_heading_after_a_list_is_kept(self):
+        text = "## References\n\n" + self.B * 34 + "\n# Project Register\n\n" + self.register(26)
+        assert removed(text).count("grant") == 0 and removed(text).count("Smith") == 34
+
+    def test_a_numbered_register_under_a_funding_heading_is_kept(self):
+        text = "## Funding\n\nThe following awards supported the study.\n\n" + self.register(26)
+        assert find_reference_spans(text) == []
+
+    def test_notes_stay_notes_after_a_heading_inside_them(self):
+        text = (
+            "".join(self.note(i, i <= 3) for i in range(1, 13))
+            + "\n## Source Commentary\n\nThese are the notes.\n\n"
+            + "".join(self.note(i) for i in range(13, 61))
+        )
+        assert find_reference_spans(text) == []
+
+    def test_the_rest_after_a_heading_does_not_change_the_notes_numbering_carried_on(self):
+        text = (
+            "".join(self.note(i, i <= 104) for i in range(101, 151))
+            + "\n## Source Commentary\n\nThese are the notes.\n\n"
+            + "".join(self.note(i, i <= 4) for i in range(1, 36))
+            + "\n" * 1800
+            + "".join(self.note(i) for i in range(151, 201))
+        )
+        assert find_reference_spans(text) == []
