@@ -595,6 +595,41 @@ class TestGluedFootnoteNumberRule(unittest.TestCase):
                 self.assertTrue(self._removed(line))
 
 
+class TestNumberedListItems(unittest.TestCase):
+    """'- 3. text' is a numbered list item; it goes only when it reads as a footnote that cites."""
+
+    def setUp(self):
+        self.cleaner = MarkdownCleaner()
+
+    def _removed(self, line):
+        return self.cleaner._remove_whole_lines(line, self.cleaner.patterns.bad_lines_patterns) == ""
+
+    def test_keeps_numbered_list_items(self):
+        for line in [
+            "- 1. Grounded on a first elaboration of concepts and terms used in research, we propose a taxonomy.",
+            "- 1. Introduction. Recently, philosophers have argued that experiments explore.",
+            "- 4. Why do birds build nests? Because they want to have a place to lay their eggs.",
+            "- 12. That some aspects of measurement are conventional is uncontroversial among philosophers.",
+            "- 7. The Consumer Financial Protection Bureau (CFPB) publishes a list of specific reasons.",
+            "7. The Consumer Financial Protection Bureau (CFPB) publishes a list of specific reasons.",
+        ]:
+            with self.subTest(line=line):
+                self.assertFalse(self._removed(line))
+
+    def test_removes_list_items_that_are_citing_footnotes(self):
+        for line in [
+            "- 19. See Brennan-Marquez, \"Plausible Cause\", 70 VAND. L. REV. 1249.",
+            "- 41. Brauneis & Goodman, supra note 39, at 153-60.",
+            "- 72. Id. at 12.",
+            "- 73. Ibid., p. 14.",
+            "- 140. Kiel Brennan-Marquez, Plausible Cause, 70 VAND. L. REV. 1249, 1280-97 (2017).",
+            "- 15. Cf. the discussion in Part II of this article.",
+            "15. But cf. Smith, at 12.",
+        ]:
+            with self.subTest(line=line):
+                self.assertTrue(self._removed(line))
+
+
 class TestBadInlinePatterns(unittest.TestCase):
     """Tests for bad_inline_patterns - patterns removed from within lines."""
 
