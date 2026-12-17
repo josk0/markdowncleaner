@@ -120,11 +120,87 @@ class TestSectionsToRemove(unittest.TestCase):
         result = self.cleaner.clean_markdown_string(text)
         self.assertNotIn("# Disclosure statement", result)
 
+    def _section_kept(self, heading):
+        text = f"# Paper\nContent.\n\n## {heading}\nBody of the section.\n\n## Next\nMore."
+        return "Body of the section." in self.cleaner.clean_markdown_string(text)
+
+    def test_keeps_body_sections_that_contain_a_pattern_name(self):
+        # The name patterns match the whole heading, not a part of it
+        for heading in [
+            "Funding Mechanisms for Public Research", "Contents of the Archive",
+            "The Consumer Price Index", "Contributors to Inflation", "Licenses and Liability",
+            "Checking References", "Cross References", "Preface to Kant's Critique",
+            "Preface to the debate over the critical edition",
+            "Acknowledgement of Risk in Clinical Trials", "Notes on Method",
+            "The Structure of Bibliography Databases", "Corresponding Author Bias",
+            "A Dedication to Craft", "Keywords in Context", "Open Research Article Formats",
+            "About the Author Function", "General Rights and Duties", "Endnotes as Genre",
+            "License to Kill", "Why Works Cited Lists Fail", "Research Article Retractions",
+            "Disclosure Statements in Finance", "Indexing the Index",
+            "Civil License", "Civic Contributors", "Civil Notes", "I Notes", "Vivid Index",
+        ]:
+            with self.subTest(heading=heading):
+                self.assertTrue(self._section_kept(heading))
+
+    def test_removes_whole_heading_names_and_their_variants(self):
+        for heading in [
+            "Funding", "Funding.", "Funding information", "Funding statement", "Funding sources",
+            "6. Funding", "6 Funding", "VII. Acknowledgements", "Acknowledgments",
+            "Acknowledgements and Funding", "Funding and Acknowledgments",
+            "References", "References:", "8.References", "IX. REFERENCES", "Selected References",
+            "Notes and References", "Bibliography", "Select Bibliography", "Selected Bibliography",
+            "Annotated Bibliography", "Works Cited", "Notes", "Notes:", "Endnotes",
+            "Citations: 12", "Index", "Subject Index", "Name Index", "Author Index",
+            "Preface", "Preface to the Second Edition", "Preface to the Fourth Edition",
+            "Contents", "Table of Contents", "List of Figures", "List of Tables",
+            "Contributors", "List of Contributors", "Notes on Contributors", "About the Contributors",
+            "About the author", "About the authors", "Author Biography", "Author Biographies",
+            "Authors' Note", "Author's Note", "Author Note", "Corresponding author",
+            "License", "Licence", "Dedication", "Dedication:", "ORCID", "ORCID iDs", "Keywords",
+            "Declaration of Competing Interest", "Declaration of Conflicting Interests",
+            "Published by: Wiley", "Provided by: The Library", "pdf version of the entry Kant",
+            "ACM Reference Format:", "CCS Concepts", "Research Article", "Disclosure statement",
+        ]:
+            with self.subTest(heading=heading):
+                self.assertFalse(self._section_kept(heading))
+
     def test_removes_authors_note(self):
         # Section removal handles this via sections_to_remove patterns
         text = "# Paper\nContent.\n\n# Authors Note\nNote here."
         result = self.cleaner.clean_markdown_string(text)
         self.assertNotIn("Authors Note", result)
+
+
+class TestStrayIdHeadings(unittest.TestCase):
+    """A hyphenated heading is a title; a DOI tail or perma.cc code loses only its line."""
+
+    def setUp(self):
+        options = CleanerOptions()
+        options.remove_short_lines = False
+        options.crimp_linebreaks = False
+        options.remove_references_heuristically = False
+        self.cleaner = MarkdownCleaner(options=options)
+
+    def _clean(self, heading):
+        text = f"# Paper\nContent.\n\n## {heading}\nBody of the section stays.\n\n## Next\nMore."
+        return self.cleaner.clean_markdown_string(text)
+
+    def test_keeps_sections_with_a_hyphenated_title(self):
+        for heading in ["Sense-Data", "COVID-19", "Cost-Benefit", "Cross-References", "SARS-CoV-2",
+                        "2020-2021", "Post-2008", "State-of-the-Art", "AAAI-2020", "K-12",
+                        "2024-01-15", "11-09-2001", "2024-01-15-meeting", "ISO-8601-1-2019"]:
+            with self.subTest(heading=heading):
+                result = self._clean(heading)
+                self.assertIn(f"## {heading}", result)
+                self.assertIn("Body of the section stays.", result)
+
+    def test_removes_only_the_line_of_a_stray_id_heading(self):
+        for heading in ["s11023-010-9191-1", "s10676-021-09606-x", "978-0-19-880525-1",
+                        "GKW2-KN8T].", "7XQ3-ABCD]"]:
+            with self.subTest(heading=heading):
+                result = self._clean(heading)
+                self.assertNotIn(heading, result)
+                self.assertIn("Body of the section stays.", result)
 
 
 class TestBadLinesPatterns(unittest.TestCase):
@@ -367,6 +443,303 @@ class TestBadLinesPatterns(unittest.TestCase):
         self.assertNotIn("MA 02115", result)
 
 
+class TestAuthorYearLineRule(unittest.TestCase):
+    """The author-year rule takes a spaced citation ('Kim , J . (1998) . ...'), not prose that cites."""
+
+    def setUp(self):
+        self.cleaner = MarkdownCleaner()
+
+    def _removed(self, line):
+        return self.cleaner._remove_whole_lines(line, self.cleaner.patterns.bad_lines_patterns) == ""
+
+    def test_keeps_paragraphs_that_cite_with_et_al(self):
+        for line in [
+            "In contrast to training-set attacks, Cadamuro et al. (2016) consider the task of taking an incorrect test prediction and finding a small set of training points.",
+            "We note that the original method of Agarwal et al. (2016) dealt only with generalized linear models.",
+            "The other option, and most influentially proposed by Ribeiro et al . (2016) in their approach, is to sample.",
+            "Erasmus et al. (2020) use their account of interpretability to propose an alternative framework.",
+            "The trial ended early. (2016) was a hard year for the lab and its funders.",
+            "The rule was upheld in the U.S. (2019) and later in Canada, where the court followed it.",
+            "Kim, J. (1998) argues that scientific models represent counterfactual structure.",
+            "In the replication, Kim, J. (1998) was used as the baseline for every comparison.",
+            "This was true of World War I. (1918) marks the end of that period in the textbooks.",
+            # a clean entry is left to the reference step
+            "Bokulich, A. (2011). How scientific models can explain. Synthese 180(1), 33-45.",
+        ]:
+            with self.subTest(line=line):
+                self.assertFalse(self._removed(line))
+
+    def test_removes_entries_and_notes_that_cite(self):
+        for line in [
+            "- 15 Bokulich , A . (2011) . How scientific models can explain . Synthese 180 (1) , 33 - 45 .",
+            "- 11 Hempel , C . G . &amp; Oppenheim , P. P. (1948) . Studies in the logic of explanation .",
+            "- 22 A related question is asked by Zednik , C . (2019) . Solving the black box problem.",
+            "- 9 Kaminski , M . E . (2019a) . The right to explanation, explained.",
+        ]:
+            with self.subTest(line=line):
+                self.assertTrue(self._removed(line))
+
+
+class TestNumberedLineWithYearRule(unittest.TestCase):
+    """A numbered line goes for its year only when the year follows a number, as in a legal citation."""
+
+    def setUp(self):
+        self.cleaner = MarkdownCleaner()
+
+    def _removed(self, line):
+        return self.cleaner._remove_whole_lines(line, self.cleaner.patterns.bad_lines_patterns) == ""
+
+    def test_keeps_numbered_paragraphs_that_mention_a_year(self):
+        for line in [
+            "4. Operationalism and Conventionalism Above we saw that mathematical theories of measurement are primarily concerned with scales, as Stevens (1946) argued.",
+            "1. Introduction. Although phenomena are investigated by using observed data, Bogen and Woodward (1988) hold that they are not observed.",
+            "3.2.1 Linear Models in Continuous Spaces. Linear models are designed to give a single measure, following Ribeiro (2016) and others.",
+            "1 readers who have followed Berkeley up to this may throw up their hands, as Moore (1903) did.",
+            "16 Discussions using this example appear in, among other places, de Regt and Dieks (2005) and Mizrahi (2012).",
+        ]:
+            with self.subTest(line=line):
+                self.assertFalse(self._removed(line))
+
+    def test_removes_footnotes_with_a_legal_citation(self):
+        for line in [
+            "92. PRISCILLA M. REGAN, LEGISLATING PRIVACY: TECHNOLOGY, SOCIAL VALUES, AND PUBLIC POLICY 101 (1995).",
+            "91. Fair Credit Reporting Act, Pub. L. No. 91-508, 84 Stat. 1127 (1970) (codified as amended).",
+            "220. Tom R. Tyler, What Is Procedural Justice?, 22 LAW & SOC'Y REV. 103, 104 (1988).",
+            "86. 15 U.S.C. §§ 1681-1681x (2012).",
+            "87. 15 U.S.C. §§ 1691-1691f(2012).",
+        ]:
+            with self.subTest(line=line):
+                self.assertTrue(self._removed(line))
+
+
+class TestMarkerRulesLengthLimit(unittest.TestCase):
+    """A URL, an email address or a mark like (c) removes a short line, not a paragraph."""
+
+    PROSE = ("In this section, we present simulated user experiments to evaluate the utility of "
+             "explanations in trust-related tasks. In particular, we address the following questions "
+             "about the classifiers and whether a reader can come to trust a single prediction. ")
+
+    def setUp(self):
+        self.cleaner = MarkdownCleaner()
+
+    def _removed(self, line):
+        return self.cleaner._remove_whole_lines(line, self.cleaner.patterns.bad_lines_patterns) == ""
+
+    def test_keeps_a_paragraph_that_contains_a_marker(self):
+        for tail in [
+            "Code and data are available at https://github.com/marcotcr/lime-experiments.",
+            "Questions may be sent to the first author at jane.doe@example.org at any time.",
+            "The results were first published in a technical report of the institute.",
+            "The data come from JSTOR and from the archive of the society.",
+            "The ISSN and the ISBN of each item were recorded by hand.",
+            "The symbol † marks the items that were added later.",
+            "The symbol ‡ marks the items that were removed later.",
+            "The identifier 10.1093/bjps/axx012 was recorded for each item, see doi: above.",
+            "The mark © appears on every page, as do ® and ™ in the product names.",
+            "The office is at 770 Broadway, New York, NY 10003, where the interviews took place.",
+            "The manuscript was received in May 2018 and accepted in September 2018.",
+        ]:
+            with self.subTest(tail=tail):
+                self.assertGreater(len(self.PROSE + tail), 250)
+                self.assertFalse(self._removed(self.PROSE + tail))
+
+    def test_limit_is_250_characters(self):
+        self.assertTrue(self._removed("x" * 249 + "©"))
+        self.assertFalse(self._removed("x" * 250 + "©"))
+        self.assertFalse(self._removed("The database has a field named Published online: " + "value " * 50))
+        for mark in ["correspondence: letters between the two", "Print Publication Date: as a field", "key words: as a field"]:
+            with self.subTest(mark=mark):
+                self.assertFalse(self._removed(self.PROSE + "The archive holds the " + mark + " and more."))
+        for line in ["Correspondence: Jane Doe, Department of Philosophy", "Print Publication Date: 2019", "Key words: models, data"]:
+            with self.subTest(line=line):
+                self.assertTrue(self._removed(line))
+
+    def test_still_removes_short_boilerplate_lines(self):
+        for line in [
+            "Code is available at https://github.com/marcotcr/lime-experiments.",
+            "Contact: jane.doe@example.org",
+            "First published in Great Britain in 1956 by Routledge",
+            "Your use of the JSTOR archive indicates your acceptance of the Terms",
+            "ISSN 1234-5678", "ISBN 978-0-19-880525-1", "Jane Doe† and John Roe‡",
+            "© 2020 The Authors", "doi: 10.1093/bjps/axx012",
+            "*Present address: Facebook AI Research, 770 Broadway, New York, NY 10003, USA.",
+            "Received August 5, 2018, accepted September 4, 2018, date of publication September 17, 2018.",
+            "Published online: 3 May 2020", "Accepted: 4 June 2020", "Copyright 2020 by the authors",
+        ]:
+            with self.subTest(line=line):
+                self.assertTrue(self._removed(line))
+
+    def test_removes_long_notices_by_their_phrase(self):
+        pad = " and so on" * 30
+        for line in [
+            "JSTOR is a not-for-profit service that helps scholars, researchers, and students discover" + pad,
+            "Notice : This PDF version was distributed by request to members of the Friends of the SEP Society" + pad,
+            "Permission to make digital or hard copies of all or part of this work for personal use" + pad,
+            "†To contact the author, please write to: Department of Economics, University of Amsterdam" + pad,
+        ]:
+            with self.subTest(line=line[:40]):
+                self.assertTrue(self._removed(line))
+
+
+class TestGluedFootnoteNumberRule(unittest.TestCase):
+    """A number glued to a capitalised word is a footnote; before a lowercase word it is a stray digit."""
+
+    def setUp(self):
+        self.cleaner = MarkdownCleaner()
+
+    def _removed(self, line):
+        return self.cleaner._remove_whole_lines(line, self.cleaner.patterns.bad_lines_patterns) == ""
+
+    def test_keeps_body_lines(self):
+        for line in [
+            "3D printing has lowered the cost of prototypes in many fields of engineering.",
+            "14C dating places the find in the early Bronze Age, well before the settlement.",
+            "2nd edition readers will notice that the chapter on perception has been rewritten.",
+            "20th century, Robert Millikan was interested in precisely measuring the charge on an electron.",
+            "2do their homework, create a public record, and include public comments.",
+            "37are not aware of the existence of the decision-making process.",
+        ]:
+            with self.subTest(line=line):
+                self.assertFalse(self._removed(line))
+
+    def test_removes_footnotes_with_a_glued_number(self):
+        for line in [
+            "40Ian Hacking, Representing and Intervening, p. 185.",
+            "42Grover Maxwell, \"The Ontological Status of Theoretical Entities,\" in",
+            "29The discovery of the weak neutral current is an obvious example.",
+            "3For use at this point, a more explicit definition of models of the data would run as follows.",
+        ]:
+            with self.subTest(line=line):
+                self.assertTrue(self._removed(line))
+
+
+class TestNumberedListItems(unittest.TestCase):
+    """'- 3. text' is a numbered list item; it goes only when it reads as a footnote that cites."""
+
+    def setUp(self):
+        self.cleaner = MarkdownCleaner()
+
+    def _removed(self, line):
+        return self.cleaner._remove_whole_lines(line, self.cleaner.patterns.bad_lines_patterns) == ""
+
+    def test_keeps_numbered_list_items(self):
+        for line in [
+            "- 1. Grounded on a first elaboration of concepts and terms used in research, we propose a taxonomy.",
+            "- 1. Introduction. Recently, philosophers have argued that experiments explore.",
+            "- 4. Why do birds build nests? Because they want to have a place to lay their eggs.",
+            "- 12. That some aspects of measurement are conventional is uncontroversial among philosophers.",
+            "- 7. The Consumer Financial Protection Bureau (CFPB) publishes a list of specific reasons.",
+            "7. The Consumer Financial Protection Bureau (CFPB) publishes a list of specific reasons.",
+            "- 2. Notebook design affects reproducibility.",
+            "- 3. Seed selection determines the sample.",
+            "- 4. Noteworthy cases are listed in the appendix.",
+            "- 2. We compare COVID-19 (2020) with earlier outbreaks.",
+            "3. We use the data from Phase 2 (2021) to validate the model.",
+            "- 2. ID. The identifier is assigned before enrollment.",
+            "- 2. Note that the estimator is unbiased under random assignment.",
+            "- 3. See Figure 2 for the complete derivation.",
+            "- 3. See Table 4 and Section 2 for the full list.",
+            "3. See the appendix for details of the sample.",
+            "- 4. We compare the estimators (cf. Section 3) and report both bias and variance.",
+            "1. Experiment 2 (2020) replicated the result with a larger sample.",
+            "3. Note, however, that the estimator is unbiased under random assignment, a point the referee pressed.",
+            "3. Note first that the sample is small and the effect is large.",
+            "3. The mortality profile of COVID-19 (2020), although similar to that of SARS, differed sharply.",
+            "2. The trial, registered as NCT0412345 (2019), was halted early after the second interim analysis.",
+            "4. The sample of wave 2 (2019): a description of the households that took part.",
+            "4. Figure 2 (2017) summarizes the cohort before we describe the intervention.",
+        ]:
+            with self.subTest(line=line):
+                self.assertFalse(self._removed(line))
+
+    def test_removes_list_items_that_are_citing_footnotes(self):
+        for line in [
+            "- 19. See Brennan-Marquez, \"Plausible Cause\", 70 VAND. L. REV. 1249.",
+            "- 41. Brauneis & Goodman, supra note 39, at 153-60.",
+            "- 72. Id. at 12.",
+            "- 73. Ibid., p. 14.",
+            "- 140. Kiel Brennan-Marquez, Plausible Cause, 70 VAND. L. REV. 1249, 1280-97 (2017).",
+            "- 15. Cf. Smith, at 12.",
+            "15. But cf. Smith, at 12.",
+            "12 See Smith, at 14.", "- 3. Note, The Right to Explanation, 34 Harv. L. Rev. 12.", "12. Note 4 above.",
+            "100. Id. § 1691(d)(2)(B).",
+            "91. Fair Credit Reporting Act, 84 Stat. 1127 (1970) (codified as amended at 15 U.S.C.).",
+            "158. See, e.g., Leo Breiman, Statistical Modeling, 16 STAT. SCI. 199, 206 (2001); Lou et al.",
+        ]:
+            with self.subTest(line=line):
+                self.assertTrue(self._removed(line))
+
+
+    def test_keeps_a_long_footnote_that_discusses(self):
+        # Over 250 characters a numbered footnote is text, even when it cites
+        long_note = ("- 20 Sober writes: \"the empiricist's preoccupation with sense experience takes the form "
+                     "of a thesis about the role of observation in science\" [Sober, 2008, 129; cf. 135]. "
+                     "Similarly, for Cartwright the point is that models are tools, and the argument that "
+                     "follows takes both claims seriously before rejecting the second.")
+        self.assertGreater(len(long_note), 250)
+        for line in [long_note, long_note[2:], long_note.replace("cf. 135", "Id. at 12, 435-37 (2017)")]:
+            with self.subTest(line=line[:40]):
+                self.assertFalse(self._removed(line))
+
+
+class TestPathAndImageRules(unittest.TestCase):
+    """Five slashes remove a short line with a path or URL, not a paragraph; images go at any length."""
+
+    PROSE = ("Such lists of substantive issues, to which several others could be added, can be read as a "
+             "call for governance. A governance model must open up spaces for cost-benefit discussion "
+             "among the stakeholders, and it must do so before the systems are deployed at scale. ")
+
+    def setUp(self):
+        self.cleaner = MarkdownCleaner()
+
+    def _removed(self, line):
+        return self.cleaner._remove_whole_lines(line, self.cleaner.patterns.bad_lines_patterns) == ""
+
+    def test_keeps_paragraphs_and_formulas(self):
+        for line in [
+            self.PROSE + "The goals illustrate this (see www.itu.int/en/ITU-T/AI/Pages/201706-default.aspx).",
+            "nature generates the data that E.YjX D x/ D .x/ . But here, X is random, so .x/ is random and/or fixed w/ a/b.",
+            "The ratios 1/2, 1/3, 1/4, 1/5 and 1/6 were tested in turn.",
+            "Input/output, read/write, client/server, and/or, his/her: pairs joined by a slash.",
+        ]:
+            with self.subTest(line=line[-60:]):
+                self.assertFalse(self._removed(line))
+
+    def test_removes_short_path_lines_images_and_stamps(self):
+        pad = " and so on" * 30
+        for line in [
+            "/Users/someone/Documents/papers/2020/final/draft.tex",
+            "See www.itu.int/en/ITU-T/AI/Pages/201706-default.aspx for the programme.",
+            "![Image](data:image/png;base64," + "iVBORw0KGgo/AAA+" * 400 + ")",
+            "![](data:image/jpeg;base64,/9j/4AAQSkZJRg==)",
+            "14680068, 2016, 2, Downloaded from https://onlinelibrary.wiley.com/doi/10.1111/nous.12075 by A Library" + pad,
+            "from the pdf version of the entry Scientific Representation https://plato.stanford.edu/archives/win2021/" + pad,
+            "© The Author(s), 2023. Published by Cambridge University Press. This is an Open Access article, distributed under the terms of the Creative Commons Attribution licence" + pad,
+        ]:
+            with self.subTest(line=line[:60]):
+                self.assertTrue(self._removed(line))
+
+    def test_image_with_text_on_its_line_loses_only_the_image(self):
+        line = "![Plot](data:image/png;base64,AAAA/BBB==) The outliers establish the main result of the study."
+        self.assertFalse(self._removed(line))
+        options = CleanerOptions()
+        options.remove_short_lines = False
+        result = MarkdownCleaner(options=options).clean_markdown_string(line)
+        self.assertNotIn("base64", result)
+        self.assertIn("The outliers establish the main result of the study.", result)
+
+    def test_removes_an_image_in_a_list_item(self):
+        self.assertTrue(self._removed("- ![](data:image/png;base64,AAAA)"))
+
+    def test_open_access_as_a_topic_is_kept(self):
+        self.assertFalse(self._removed("Open access journals have transformed scholarly publishing over the past two decades."))
+        self.assertTrue(self._removed("Open Access This article is licensed under a Creative Commons Attribution 4.0 International License."))
+        self.assertTrue(self._removed("OpenAccess This article is licensed under a Creative Commons licence."))
+
+    def test_keeps_an_ordinary_image_link(self):
+        self.assertFalse(self._removed("![Figure 2: the pipeline](figures/pipeline.png)"))
+
+
 class TestBadInlinePatterns(unittest.TestCase):
     """Tests for bad_inline_patterns - patterns removed from within lines."""
 
@@ -443,11 +816,59 @@ class TestBadInlinePatterns(unittest.TestCase):
         result = self.cleaner.clean_markdown_string(text)
         self.assertNotIn("\\footnote", result)
 
-    def test_removes_trailing_ellipsis_at_end_of_string(self):
-        # Note: Pattern uses $ which matches end of STRING, not end of line (no MULTILINE flag)
-        text = "The sentence continues..."
-        result = self.cleaner.clean_markdown_string(text)
-        self.assertNotIn("...", result)
+
+class TestFootnoteMarkerAbbreviations(unittest.TestCase):
+    """A number after an abbreviation is not a footnote marker."""
+
+    def setUp(self):
+        options = CleanerOptions()
+        options.remove_short_lines = False
+        options.remove_whole_lines = False
+        options.remove_within_lines = False
+        options.crimp_linebreaks = False
+        options.remove_references_heuristically = False
+        self.cleaner = MarkdownCleaner(options=options)
+
+    def test_keeps_numbers_after_abbreviations(self):
+        for text in [
+            "In Sect. 2 I discuss why the relational view matters.",
+            "They are clustered in even and equal number (e.g. 4 He, 8 Be, 12 C).",
+            "The estimate was low, i.e. 5 Years after the first publication it doubled.",
+            "As shown in Chap. 3 The argument fails.", "See Chaps. 2 And 3 of the book.",
+            "The values in Tab. 4 Are given in percent.", "Compare Figs. 2 And 3 here.",
+            "This follows from Eqs. 4 And 5 above.", "As in Refs. 12 And 14 above.",
+            "See Sects. 3 And 4 below.", "Listed as Nos. 12 And 13 there.",
+            "I will also suggest (see n. 5 Below) that the framework fails.",
+            "This is argued elsewhere (cf. 12 Above).", "Smith vs. 3 Others was heard.",
+            "See Sect.2 I discuss it there.", "As in Chap.3 The argument fails.",
+            "It is described in Sect. 4",
+        ]:
+            with self.subTest(text=text):
+                self.assertEqual(self.cleaner.clean_markdown_string(text), text)
+
+    def test_a_number_at_the_start_of_the_next_line_is_kept(self):
+        text = "We measured the effect in the first group.\n12 Samples were excluded from the second group."
+        self.assertEqual(self.cleaner.clean_markdown_string(text), text)
+
+    def test_still_removes_markers(self):
+        for text, expected in [
+            ("The effect was significant. 12 Further tests confirmed it.", "The effect was significant. Further tests confirmed it."),
+            ("The effect was significant.12 Further tests confirmed it.", "The effect was significant. Further tests confirmed it."),
+            ("An attempt is made by Ribeiro et al. 23 In this work, the authors explain.", "An attempt is made by Ribeiro et al. In this work, the authors explain."),
+            ("This was the direct effect. 4 The rest follows.", "This was the direct effect. The rest follows."),
+            ("They did not select. 7 Then they stopped.", "They did not select. Then they stopped."),
+        ]:
+            with self.subTest(text=text):
+                # the marker is replaced by '. ', which can leave two spaces
+                self.assertEqual(" ".join(self.cleaner.clean_markdown_string(text).split()), expected)
+
+
+class TestEllipsisAtEndOfText(unittest.TestCase):
+    def test_keeps_an_ellipsis_at_the_end_of_the_text(self):
+        options = CleanerOptions()
+        options.remove_short_lines = False
+        text = "# Title\n\nThe committee met again, and the question remains open..."
+        self.assertTrue(MarkdownCleaner(options=options).clean_markdown_string(text).endswith("remains open..."))
 
 
 class TestFootnotePatterns(unittest.TestCase):
@@ -525,6 +946,17 @@ class TestReplacements(unittest.TestCase):
         text = "The GLYPH&lt;28&gt;rst item."
         result = self.cleaner.clean_markdown_string(text)
         self.assertIn("first", result)
+
+    def test_replaces_glyph_mixed_escaping(self):
+        # A converter can escape one bracket and not the other
+        for text in ("The GLYPH&lt;28>rst item.", "The GLYPH<28&gt;rst item."):
+            self.assertIn("first", self.cleaner.clean_markdown_string(text))
+        self.assertIn("flow", self.cleaner.clean_markdown_string("The GLYPH&lt;29>ow."))
+        self.assertIn("a - b", self.cleaner.clean_markdown_string("a GLYPH<21&gt; b"))
+
+    def test_glyph_15_keeps_its_two_values(self):
+        self.assertIn("- item", self.cleaner.clean_markdown_string("GLYPH&lt;15&gt; item"))
+        self.assertIn("• item", self.cleaner.clean_markdown_string("GLYPH<15> item"))
 
     def test_replaces_glyph_29_fl(self):
         text = "The GLYPH<29>ow of water."

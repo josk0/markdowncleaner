@@ -2,12 +2,14 @@ from pathlib import Path
 from dataclasses import dataclass
 from typing import Pattern, Optional
 import logging
+import os
 import re
 import ftfy
 from markdowncleaner.config.loader import get_default_patterns, CleaningPatterns
 from markdowncleaner.reference_lists import find_reference_spans
 from markdowncleaner._markdown import (  # noqa: F401  (re-exported)
     _ATX_HEADING_REGEX, _ATX_CLOSING_REGEX, _CODE_FENCE_REGEX, _fence_mask, _heading_levels,
+    _mask_code, _unmask_code, _placeholder_chars,
 )
 
 _logger = logging.getLogger(__name__)
@@ -74,7 +76,8 @@ class MarkdownCleaner:
     def clean_markdown_file(self,
                             input_file: Path,
                             output_path: Optional[Path] = None,
-                            output_file: Optional[Path | str] = None) -> Path:
+                            output_file: Optional[Path | str] = None,
+                            overwrite: bool = False) -> Path:
         """
         Clean a markdown file using the configured patterns.
 
@@ -82,10 +85,30 @@ class MarkdownCleaner:
             input_file: Path to the input markdown file
             output_path: Optional directory to save the cleaned file
             output_file: Optional path to save the cleaned file directly (overrides output_path)
+            overwrite: Allow the output to replace the input file (default: False)
 
         Returns:
             Path: The path to the cleaned output file
+
+        Raises:
+            ValueError: If the output would replace the input file and overwrite is False
         """
+        input_file = Path(input_file)
+        if output_file is not None:
+            cleaned_filepath = Path(output_file)
+        elif output_path is not None:
+            cleaned_filepath = Path(output_path) / input_file.name
+        else:  # both output_path and output_file are None
+            # Generate a new filename with "_cleaned" suffix
+            cleaned_filepath = input_file.parent / f"{input_file.stem}_cleaned{input_file.suffix}"
+
+        # Cleaning cannot be undone: the original is replaced only on request
+        if not overwrite and self._same_file(input_file, cleaned_filepath):
+            raise ValueError(
+                f"The output would overwrite the input file {input_file}. Choose another output, "
+                "or allow it with overwrite=True (--overwrite on the command line)."
+            )
+
         # Read the content of the input file
         with open(input_file, 'r', encoding='utf-8') as file:
             cleaned_content = file.read()
@@ -93,19 +116,6 @@ class MarkdownCleaner:
         # Apply cleaning operations
         cleaned_content = self.clean_markdown_string(cleaned_content)
 
-        if output_file is not None:
-            cleaned_filepath = Path(output_file)
-            # Ensure parent directory exists
-            cleaned_filepath.parent.mkdir(parents=True, exist_ok=True)
-        elif output_path is not None:
-            # Determine the output filepath
-            output_path.mkdir(parents=True, exist_ok=True)
-            cleaned_filepath = output_path / input_file.name
-        else:  # both output_path and output_file are None
-            # Generate a new filename with "_cleaned" suffix
-            cleaned_filename = f"{input_file.stem}_cleaned{input_file.suffix}"
-            cleaned_filepath = input_file.parent / cleaned_filename
-        # Ensure parent directory exists (might be unnecessary if same as input, but added for safety)
         cleaned_filepath.parent.mkdir(parents=True, exist_ok=True)
 
         # Write the cleaned content
@@ -115,6 +125,14 @@ class MarkdownCleaner:
         _logger.info(f"Cleaned file saved to: {cleaned_filepath}")
 
         return cleaned_filepath
+
+    @staticmethod
+    def _same_file(a: Path, b: Path) -> bool:
+        """True if both paths name one file (through '..', a symlink or a hard link)."""
+        try:
+            return os.path.samefile(a, b)
+        except OSError:  # one of them does not exist
+            return a.resolve() == b.resolve()
 
     def clean_markdown_string(self, content: str) -> str:
         """Apply all cleaning operations to the content."""
@@ -154,18 +172,27 @@ class MarkdownCleaner:
         if self.options.remove_duplicate_headlines:
             content = self._remove_duplicate_headlines(content, self.options.remove_duplicate_headlines_threshold)
 
+        # The three inline steps leave code alone: fenced blocks and inline code spans
+        # are set aside and put back afterwards.
+        content, code_pieces, code_pattern = _mask_code(content)
+        # Any character of a placeholder: a match that takes one is left whole, so that no
+        # pattern removes code or a part of its placeholder
+        keep = _placeholder_chars(code_pattern)
+
         # Replace strings for string
         if self.options.replace_within_lines:
             for k, v in self.patterns.replacements.items():
-                content = self._replace_within_lines(content, k, v)
+                content = self._replace_within_lines(content, k, v, keep=keep)
 
         # Replace footnote pattern (numbers at end of sentence) with '. '
         if self.options.remove_footnotes_in_text:
-            content = self._replace_within_lines(content, self.patterns.footnote_patterns, '. ')
+            content = self._replace_within_lines(content, self.patterns.footnote_patterns, '. ', keep=keep)
 
         # Remove remaining unwanted inline patterns (some may have been replaced by replacements)
         if self.options.remove_within_lines:
-            content = self._replace_within_lines(content, self.patterns.bad_inline_patterns, '')
+            content = self._replace_within_lines(content, self.patterns.bad_inline_patterns, '', keep=keep)
+
+        content = _unmask_code(content, code_pieces, code_pattern)
 
         # Clean up formatting
         if self.options.crimp_linebreaks:
@@ -211,7 +238,8 @@ class MarkdownCleaner:
         text = _DOUBLE_QUOTES_REGEX.sub('"', text)
         return text
 
-    def _replace_within_lines(self, text: str, patterns: str | Pattern | list[str | Pattern], replacement: str = '') -> str:
+    def _replace_within_lines(self, text: str, patterns: str | Pattern | list[str | Pattern], replacement: str = '',
+                              keep: Optional[Pattern] = None) -> str:
         """
         Removes multiple patterns from text, applying them sequentially.
 
@@ -219,6 +247,9 @@ class MarkdownCleaner:
             text (str): Input text to clean
             patterns (str | Pattern | list): Single regex pattern or list of regex patterns to remove
             replacement (str, optional): String to replace the matched patterns with. Defaults to ''.
+            keep (Pattern, optional): A match in which this pattern finds something is left as it
+                is. Used for the placeholders of code, so that no pattern removes code along with
+                its match.
 
         Returns:
             str: Text with all patterns removed or replaced
@@ -233,7 +264,11 @@ class MarkdownCleaner:
             if isinstance(pattern, str):
                 pattern = re.compile(pattern)
 
-            cleaned_text = pattern.sub(replacement, cleaned_text)
+            if keep is not None and keep.search(cleaned_text):
+                cleaned_text = pattern.sub(
+                    lambda m: m.group(0) if keep.search(m.group(0)) else m.expand(replacement), cleaned_text)
+            else:
+                cleaned_text = pattern.sub(replacement, cleaned_text)
         return cleaned_text
 
     def _remove_short_lines(self, multiline_string: str, length: int = 70) -> str:
@@ -451,14 +486,24 @@ class MarkdownCleaner:
                     if j < len(lines) and lines[j].strip() and not in_fence[j]:
                         next_line = lines[j].strip()
 
+                        # A word split by a hyphen goes on in lower case. Before a capital the
+                        # word was cut off (page break, figure) and the next line is other text.
+                        cut_off = current_line.endswith('-') and not next_line[0].islower()
+
                         # Check all conditions
                         if (next_line[0].isalpha() and  # Starts with letter
+                            not cut_off and
                             not _is_list_item(next_line) and  # Not a list item
                             '.' in next_line[6:]):  # Contains '.' at position 6 or later
 
-                            # Drop a soft hyphen; keep en and em dashes; after '...' add a space
+                            # Drop a soft hyphen, but keep the hyphen of a compound
+                            # ('state-of-the-' + 'art'); keep en and em dashes; after '...' add a space
                             if current_line.endswith('-'):
-                                current_line = current_line[:-1] + next_line
+                                last_word = current_line.split()[-1]
+                                if '-' in last_word[:-1]:
+                                    current_line = current_line + next_line
+                                else:
+                                    current_line = current_line[:-1] + next_line
                             elif ends_with_dash:
                                 current_line = current_line + next_line
                             else:  # ends with '...'

@@ -1,74 +1,120 @@
+# ============================================================
+# SECTIONS TO REMOVE
+# Patterns matched against markdown heading text (regex, case-insensitive)
+# ============================================================
 sections_to_remove:
+  # A name matches the whole heading: 'Funding' removes '## Funding' and '## 6. Funding:',
+  # but not '## Funding Mechanisms'. Each pattern has the same frame: an optional section
+  # number (7, 7., VII.) before the name and an optional '.' or ':' after it. A roman number
+  # needs capitals and its '.' or ')', so that 'Civil Notes' is not read as one.
+  # --- References & Bibliography ---
   - |-
-    Acknowledge?ments?\s?$
-  - Declaration of Competing Interest
-  - Declaration of Conflicting Interests
-  - Funding
-  - Endnotes
-  - Credit authorship contribution statement
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?(?:Selected\s+)?References[.:]?$
   - |-
-    ACM\s?Reference\s?Format
-  - Contributors
-  - CCS CONCEPTS
-  - pdf version of the entry
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Notes\s+and\s+References[.:]?$
   - |-
-    Correspondence\s?$
-  - Funding information
-  - ORCID
-  - RESEARCH ARTICLE
-  - Compliance with Ethical Standards
-  - License
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?(?:Select(?:ed)?\s+|Annotated\s+)?Bibliography[.:]?$
   - |-
-    Index\s?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Works\s+Cited[.:]?$
   - |-
-    References\s?\.?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Notes[.:]?$
   - |-
-    \s?\d{1,2}\.\s*References\s?$
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Endnotes[.:]?$
   - |-
-    Bibliography\s?
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?(?:(?:Subject|Name|Author|General)\s+)?Index[.:]?$
+
+  # --- Academic Boilerplate ---
   - |-
-    ^\s?Notes\s?\:?\.?$
-  - Works Cited
-  - Author Biographies
-  - Author Biography
-  - About the author
-  - Oxford Scholarship Online
-  - University Press Scholarship Online
-  - Corresponding author
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Acknowledge?ments?[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Acknowledge?ments?\s+and\s+Funding[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Funding\s+and\s+Acknowledge?ments?[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Declaration\s+of\s+Competing\s+Interests?[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Declaration\s+of\s+Conflicting\s+Interests?[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Compliance\s+with\s+Ethical\s+Standards[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Funding(?:\s+(?:information|statement|sources))?[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Credit\s+authorship\s+contribution\s+statement[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Disclosure\s+statement[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?ORCID(?:\s+iDs?)?[.:]?$
+
+  # --- Author Info ---
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Author(?:s|['’]s|s['’])?\s+Notes?[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Author\s+Biograph(?:y|ies)[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?About\s+the\s+authors?[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Corresponding\s+authors?[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?(?:(?:List\s+of|Notes\s+on|About\s+the)\s+)?Contributors[.:]?$
+
+  # --- Table of Contents & Lists ---
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?(?:Table\s+of\s+)?Contents[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?List\s+of\s+(?:Figures|Tables|Illustrations|Key\s+Terms)[.:]?$
+
+  # --- Metadata & Keywords ---
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Keywords[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Correspondence[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Research\s+Article[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?ACM\s?Reference\s?Format[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?CCS\s+Concepts[.:]?$
+
+  # --- Publisher-Specific ---
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Oxford\s+Scholarship\s+Online[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?University\s+Press\s+Scholarship\s+Online[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Licen[sc]e[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Dedication[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Citing\s+this\s+paper[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?General\s+rights[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?PLEASE\s+SCROLL\s+DOWN\s+FOR\s+ARTICLE[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Preface(?:\s+to\s+the\s+\S+(?:\s+\S+)?\s+edition)?[.:]?$
+  - |-
+    ^(?:\d{1,2}[.)]?\s*|(?-i:[IVXLC]{1,7})[.)]\s+)?Note\s+on\s+sources[.:]?$
+
+  # --- Headings that carry text after the name ---
+  - |-
+    ^pdf\s+version\s+of\s+the\s+entry\b
+  - |-
+    ^(?:Citations|Provided\s+by|Published\s+by)\s*:
+
+  # --- Appendix (only a heading that starts with 'Appendix*', asterisk included) ---
   - |-
     ^Appendix\*
-  - Contents
-  - Table of Contents
-  - List of Figures
-  - List of Tables
-  - List of Illustrations
-  - |-
-    ^\s?Keywords\s?\.?$
-  - ^\bauthors?[\''']?\s+note\b
-  - ^\bAUTHORS?[\''']?\s+NOTE\b
-  - |-
-    ^[a-zA-Z0-9]+-[a-zA-Z0-9]+-?[a-zA-Z0-9]+[^\s]*$
-  - |-
-    Dedication\:?$
-  - Citing this paper
-  - General rights
-  - Disclosure statement
-  - PLEASE SCROLL DOWN FOR ARTICLE
-  - About the Contributors
-  - List of Key Terms
-  - |-
-    Citations\:
-  - |-
-    Provided by\:
-  - |-
-    Published by\:
-  - Preface
-  - Note on sources
 
-# Patterns for inline text that should be removed
+# ============================================================
+# BAD INLINE PATTERNS
+# Patterns removed from within lines (regex, case-insensitive)
+# ============================================================
 bad_inline_patterns:
+  # --- Numeric Citations [1], [1, 2, 3] ---
   - |-
     \[\d{1,3}(?:\s*,\s*\d{1,3})*\]
+
+  # --- Cross-References ---
   - |-
     \(see(?![A-Za-z]).*?\)
   - |-
@@ -79,154 +125,171 @@ bad_inline_patterns:
     \(Sections?(?![A-Za-z]).*?\)
   - |-
     \(Chapters?(?![A-Za-z]).*?\)
-  - |-
-    \* 1 ,
+
+  # --- Page References ---
   - |-
     \(p\.?\d{1,3}\)
-  - \\footnote\{[^}]*\}
-# line ending with ...
-  - \.\.\.$
 
-# Patterns for entire lines that should be removed
+  # --- LaTeX Artifacts ---
+  - |-
+    \\footnote\{[^}]*\}
+
+  # --- Embedded images ---
+  - |-
+    !\[[^\]]*\]\(data:[^)\s]*\)
+
+  # --- Miscellaneous ---
+  - |-
+    \* 1 ,
+
+# ============================================================
+# BAD LINE PATTERNS
+# Lines matching these patterns are removed entirely (regex, case-insensitive)
+# ============================================================
 bad_lines_patterns:
-  # Copyright and legal
+  # A line here is often a whole paragraph. A rule for a mark that also occurs in running text
+  # (a URL, an email address, ©, 'Published in') is limited to lines of up to 250 characters
+  # by the frame ^(?=.{0,250}$).*(?:...), so that it removes a line of boilerplate and not
+  # the paragraph that mentions the mark.
+  # --- Copyright & Legal ---
+  - All rights reserved
   - |-
-    (?m)^.*?\b[Aa]ll [Rr]ights [Rr]eserved\..*?$|.*?\b[Aa]ll [Rr]ights [Rr]eserved\.$
+    ^(?=.{0,250}$).*(?:Copyright \d{4} by)
   - |-
-    Copyright \d{4} by
+    ^(?=.{0,250}$).*(?:\bc \d{4}\b)
   - |-
-    ^#{1,3} ORIGINAL RESEARCH$
+    ^(?=.{0,250}$).*(?:©)
   - |-
-    ^#{1,3} ORIGINAL ARTICLE$
+    ^(?=.{0,250}$).*(?:®)
   - |-
-    (?-i:^[A-Z\s]+$)
+    ^(?=.{0,250}$).*(?:™)
+
+  # --- Identifiers (DOI, ISBN, ISSN, etc.) ---
   - |-
-    <!--.*?-->
+    ^(?=.{0,250}$).*(?:doi:)
   - |-
-    ^- (\d{1,3})?\.
+    ^(?=.{0,250}$).*(?:10\.\d{4,9}/[-._;()/:\w]+)
+  - |-
+    ^(?=.{0,250}$).*(?:Digital Object Identifier)
+  - |-
+    ^(?=.{0,250}$).*(?:ISSN)
+  - |-
+    ^(?=.{0,250}$).*(?:ISBN)
+  - |-
+    ^(?=.{0,250}$).*(?:arxiv:)
+  - |-
+    ^(?=.{0,250}$).*(?:JSTOR)
+
+  # --- URLs & Email ---
+  - |-
+    ^(?=.{0,250}$).*(?:https?://?[^\s]+)
+  - |-
+    ^(?=.{0,250}$).*(?:[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})
+  - |-
+    ^(?=.{0,250}$).*(?:\{\s*[\w,\s]+\s*\}\s*@\s*[A-Za-z0-9.-]+\.[A-Za-z]{2,})
+
+  # --- Publication Metadata ---
   - |-
     ^Received:
   - |-
     ^\(Received
   - |-
-    Received.*?(\d{4}).*?(accepted|Accepted).*
+    ^(?=.{0,250}$).*(?:Received.*?(\d{4}).*?(accepted|Accepted).*)
   - |-
-    doi:
+    ^(?=.{0,250}$).*(?:Accepted:)
   - |-
-    10\.\d{4,9}/[-._;()/:\w]+
-  - Digital Object Identifier
-  - ^[Kk]ey\s?words
-  - ^Conflict of Interest
-  - ^Library of Congress
-  - ^Open Access
-  - ^OpenAccess
+    ^(?=.{0,250}$).*(?:Print Publication Date:)
+  - ^First published
+  - |-
+    ^(?=.{0,250}$).*(?:Published in)
+  - |-
+    ^(?=.{0,250}$).*(?:Published online)
+  - ^Published by
+
+  # --- Academic Roles & Affiliations ---
   - ^Department of
   - |-
-   ^[A-Z][a-zA-Z]+ University Press, Inc
+    ^[A-Z][a-zA-Z]+ University Press, Inc
   - |-
     ^Author\(s\):
-  - ^Acknowledgements
-  - ^Acknowledgments
-  - ^Funding Statement
-  - ^Table of Contents
   - |-
-    ^Source:
-  - ^Published by
-  - ^CCS Concepts
-  - ISSN
-  - ISBN
-  - |-
-    arxiv:
-  - JSTOR
-  - Contributed Paper
+    ^(?=.{0,250}$).*(?:Correspondence:)
+  - 1 Department of
+
+  # --- Figure & Table Captions ---
   - |-
     ^Fig\.
   - |-
     ^\s?Figure\s?\d{1,2}\s?[.:]
   - |-
     ^\s?Table\s?\d{1,2}\s?[.:]
-  - ^First published
+
+  # --- Keywords & Subject Lines ---
+  - ^[Kk]ey\s?words
+  - |-
+    ^(?=.{0,250}$).*(?:Key words:)
+  - |-
+    ^Subject:
+
+  # --- Conflict & Ethics ---
+  - ^Conflict of Interest
+  - ^Competing interests
+  # 'Open Access This article is licensed ...', not 'Open access journals have ...'
+  - (?-i:^Open\s?Access)
+
+  # --- Footnote Markers (standalone lines) ---
+  - ^([⁰¹²³⁴⁵⁶⁷⁸⁹]+)
+  - |-
+    ^\\textsuperscript\{(\d+)\}
+  - |-
+    ^\\\(\^\{?(\d+)\}?\\\)
+  - |-
+    ^\\bibitem\{[^\s}]+\}
+  - |-
+    ^(?=.{0,250}$).*(?:†)
+  - |-
+    ^(?=.{0,250}$).*(?:‡)
+
+  # --- Legal Citations & Footnotes ---
+  # A numbered line that reads as a citing footnote, also as a list item ('- 12. See Smith ...').
+  # 'See', 'Note' and 'cf' count when a source follows, not a pointer into the text itself
+  # ('See Figure 2', 'cf. Section 3'). 'Note' counts before a number or a title ('Note 4',
+  # 'Note, The Right ...'), not in 'Note that ...' or 'Note, however, ...'.
+  # A numbered list item as such is kept, and so is a line over 250 characters: a long
+  # footnote that discusses as well as cites is text.
+  - ^(?=.{0,250}$)(?:-\s?)?\d{1,3}\b.*\bibid\b
+  - |-
+    ^(?=.{0,250}$)(?:-\s?)?\d{1,3}[.)]?\s?(?:see\b(?!\.?\s+(?:that\b|the\b|also\s+the\b|fig|table|sect|chap|appendi|eq|above|below|part\b|p\.|pp\.))|note(?:\s+\d|,\s+(?-i:[A-Z])))
+  - |-
+    ^(?=.{0,250}$)(?:-\s?)?\d{1,3}.*supra note
+  # The year after a number, as in a reporter or page citation: '435-37 (2017)', '1681x (2012)'.
+  # The citation ends there or goes on with a full stop, semicolon or parenthesis. A numbered paragraph
+  # that cites 'Stevens (1946)' or says 'COVID-19 (2020) spread ...' stays.
+  - |-
+    ^(?=.{0,250}$)(?:-\s?)?\d{1,3}\b.*\d[a-z]?\s?\(\d{4}\)(?=\s*(?:[.;)(\]]|$))
+  - |-
+    ^(?=.{0,250}$)(?:-\s?)?\d{1,3}.*\bcf\b(?!\.?\s+(?:that\b|the\b|also\s+the\b|fig|table|sect|chap|appendi|eq|above|below|part\b|p\.|pp\.))
+  - |-
+    ^(?=.{0,250}$)(?:-\s?)?\d{1,3}[.)]?\s?(?-i:Id\.)
+
+  # --- Grants & Funding ---
   - |-
     National Science Foundation\s*\(NSF\).*?[Gg]rant.*?\d{4,}
   - |-
     [Gg]rant\s*[Nn]umber\s*\d{4,}
+  - ^Funding Statement
+
+  # --- Publisher Boilerplate ---
+  - ^Library of Congress
   - |-
-    [A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}
-  - |-
-    \{\s*[\w,\s]+\s*\}\s*@\s*[A-Za-z0-9.-]+\.[A-Za-z]{2,}
-  - |-
-    https?://?[^\s]+
-  - ©
-  - ®
-  - ™
-  - |-
-    \bc \d{4}\b
-  # Unicode footnote numbers
-  - ^([⁰¹²³⁴⁵⁶⁷⁸⁹]+)
-  # Latex OCRed footnotes, text and math environment
-  - ^\\textsuperscript\{(\d+)\}
-  - ^\\\(\^\{?(\d+)\}?\\\)
-  # bibliography
-  - ^\\bibitem\{[^\s}]+\}
-  # footnotes: line starting with number and "ibid"
-  - ^\d+.*\b[Ii]bid\b
-  - |-
-    ^\d{1,3}\s?.\s?([Ss]ee|[Nn]ote)
-  - |-
-    ^\-\s?\d{1,3}\s?.\s?([Ss]ee|[Nn]ote)
-  - |-
-    ^\d{1,2}[A-Za-z]+
-  - |-
-    ^#{1,3}[\d\s]+$
-  - |-
-    ^[^/]*(/[^/]*){5,}
-  - †
-  - ‡
-  - |-
-    ^\d{1,3}.*supra note
-  - |-
-    ^\d{1,3}.*\(\d{4}\)
-  - |-
-    ^\d{1,3}.*cf
-  - |-
-    ^\d{1,3}.\s?Id\.
-  - |-
-    (?:.*?GLYPH\&lt){3,}.*
-  - on previous versions of this
-  - |-
-    ^We are grateful for
-  - |-
-    ^I am grateful
-  - |-
-    ^Subject:
-  - open access article under the terms of the Creative Commons
-  - |-
-    Key words:
-  - |-
-    Published online:
-  - |-
-    Correspondence:
-  - |-
-    Print Publication Date:
-  - |-
-    Accepted:
-  - |-
-    This article was downloaded by:
-  - This content downloaded from
-  - |-
-    Registered office:
-  - |-
-    DATE DOWNLOADED:
+    ^Source:
+  - ^CCS Concepts
+  - Contributed Paper
   - NBER working papers are circulated
   - FirstView Article
-  - Published in
-  - Published online
   - Typeset by
-  - All rights reserved
   - No portion of this publication may be reproduced
   - authors have asserted their rights to be identified as the authors
-  - authors contributed equally
-  - ^\*{0,2} ?[Aa]uthor contributions
   - material in this work has been asserted in accordance
   - imprint of Macmillan Publishers
   - A catalogue record for this book is available
@@ -235,20 +298,12 @@ bad_lines_patterns:
   - This article is published with open access
   - Links to third party websites
   - Registered in England and Wales
- # Thanks 
-  - \b(I|[Ww]e)\b.*\b(thank|grateful|indebted)\b.*\b(feedback|participants|individuals|referee|publisher|reviewer|NSF|NEH|NIH|discussions|comments)\b.*
-  - \*For comments
-  - \*Thanks to
-  - Many thanks to
-  - |-
-    \*\s?This article is
   - Oxford University Press is a department of
   - a registered trademark of
   - Published in the United States
   - Printed in the United States
   - The paper used in this publication
   - Trademark notice
-  - 1 Department of
   - catalogue recordfor this publication
   - An earlier version of this paper was
   - Springer International Publishing AG
@@ -257,61 +312,162 @@ bad_lines_patterns:
   - This work is subject to copyright.
   - permission to reuse the copyright
   - distributed under the terms of a Creative Commons
+  - open access article under the terms of the Creative Commons
   - authors?(?:\(s\))? received no financial support
   - authors?(?:\(s\))? declared no
   - ^The views expressed in this
-  - ^Competing interests
-  - |-
-    , [A-Z]{2} \d{5}(?:-\d{4})?,
-# some bibliography patterns
-  - ^[A-Z][a-z]+(?:,\s[A-Z][a-z]+)*(?:,\s(?:and\s)?[A-Z][a-z]+)*\.\s\d{4}\.
-  - ^([^(]+)\.\s+\((\[?\d{4}\]?(?:\s+\d{4})?)\)\s+(.+)$
 
-# In-line footnote numbers, will be replaced with '.' if matched and if remove_footnotes_in_text
+  # --- Thanks & Acknowledgments ---
+  - ^Acknowledgements
+  - ^Acknowledgments
+  - \b(I|[Ww]e)\b.*\b(thank|grateful|indebted)\b.*\b(feedback|participants|individuals|referee|publisher|reviewer|NSF|NEH|NIH|discussions|comments)\b.*
+  - \*For comments
+  - \*Thanks to
+  - Many thanks to
+  - |-
+    \*\s?This article is
+  - on previous versions of this
+  - |-
+    ^We are grateful for
+  - |-
+    ^I am grateful
+  - authors contributed equally
+  - ^\*{0,2} ?[Aa]uthor contributions
+
+  # --- Download & Access Notices ---
+  - JSTOR is a not-for-profit service
+  - This PDF version was distributed by request
+  - Permission to make digital or hard copies
+  - To contact the author, please write to
+  - |-
+    Downloaded from https?://
+  - pdf version of the entry
+  - Open Access article,? distributed under the terms
+  - |-
+    This article was downloaded by:
+  - This content downloaded from
+  - |-
+    Registered office:
+  - |-
+    DATE DOWNLOADED:
+
+  # --- US Address Patterns ---
+  - |-
+    ^(?=.{0,250}$).*(?:, [A-Z]{2} \d{5}(?:-\d{4})?,)
+
+  # --- Heading Artifacts ---
+  # A stray ID that the converter set as a heading; the text under it stays.
+  # DOI or ISBN tail: four or more hyphenated groups of digits; the first may open with a
+  # letter, the last may be a letter (s11023-010-9191-1, 978-0-19-880525-1). A date has three.
+  - |-
+    ^#{1,6}\s+[a-z]{0,3}\d+(?:-\d+){2,}-[0-9a-z]{1,2}[\].]*$
+  # Tail of a perma.cc link: GKW2-KN8T]
+  - |-
+    ^#{1,6}\s+(?-i:[A-Z0-9]{4}-[A-Z0-9]{4})\]\.?$
+  - ^Table of Contents
+  - |-
+    ^#{1,3} ORIGINAL RESEARCH$
+  - |-
+    ^#{1,3} ORIGINAL ARTICLE$
+  - |-
+    (?-i:^[A-Z\s]+$)
+  - |-
+    ^#{1,3}[\d\s]+$
+
+  # --- List & Path Artifacts ---
+  # A file path or long URL: one token with five or more slashes, on a line of up to 250 characters
+  - |-
+    ^(?=.{0,250}$).*?(?:/[^/\s]*){5,}
+  # A line that is only an embedded image (one with text after it loses the image inline)
+  - |-
+    ^\s*(?:[-*+]\s+)?!\[[^\]]*\]\(data:[^)\s]*\)\s*$
+  # Footnote whose number lost its space: '40Ian Hacking, ...'. Case matters: '3D printing',
+  # '20th century' and a body line with a stray digit ('2to determine ...') stay.
+  - |-
+    (?-i:^\d{1,2}[A-Z][a-z])
+
+  # --- GLYPH Artifacts (malformed) ---
+  # Three or more escaped GLYPH codes on the line. Searched from each code, not from each
+  # character: the form (?:.*?GLYPH&lt){3,} took quadratic time on long lines.
+  - |-
+    GLYPH&lt(?:.*?GLYPH&lt){2}
+
+  # --- HTML Comments ---
+  - |-
+    <!--.*?-->
+
+  # --- Bibliography Patterns ---
+  - ^[A-Z][a-z]+(?:,\s[A-Z][a-z]+)*(?:,\s(?:and\s)?[A-Z][a-z]+)*\.\s\d{4}\.
+  # A citation by its author's initials, after a comma and before the year, in a note or a
+  # garbled entry:
+  # 'Kim , J . (1998) . Mind ...', with the space before the full stop after the year. Running
+  # text ('Kim, J. (1998) argues', 'et al. (2016) consider') does not count. Not the clean entry form 'Kim, J. (1998). Mind': whole lists are the reference
+  # step's work, and they must survive when that step is off.
+  - (?-i:^[^(]*,\s?(?:[A-Z]\s?\.\s?){1,4}\(\[?\d{4}[a-z]?\]?(?:\s+\d{4})?\)\s+\.)
+
+# ============================================================
+# FOOTNOTE PATTERNS
+# In-line footnote numbers, replaced with '. ' if remove_footnotes_in_text (regex, case-insensitive)
+# ============================================================
 footnote_patterns:
 # Footnote marker attached to a period ('sentence.12 Next', 'results.3, 4 show'):
 # 1. A period, not preceded by a digit or space (so '3.14' and '.5' are kept)
 # 2. 1-3 digits, optionally followed by more comma-separated 1-3 digit numbers
 # 3. Followed by whitespace or the end of the text
-  - (?<![\d\s])(?<!\bp)(?<!\bpp)(?<!\bno)(?<!\bfig)(?<!\beq)(?<!\bref)(?<!\bvol)(?<!\bch)(?<!\bsec)(?<!\bapp)\.(\d{1,3}(?:,\s*\d{1,3})*)(?=\s|$)
-# Same with a space after the period ('sentence. 5 Next'): only before a line end or a
+# The pattern starts at the period and looks back from it: lookbehinds before the period
+# would be tried at every character of the text.
+  - \.(?<![\d\s]\.)(?<!\bp\.)(?<!\bpp\.)(?<!\bno\.)(?<!\bfig\.)(?<!\beq\.)(?<!\bref\.)(?<!\bvol\.)(?<!\bch\.)(?<!\bsec\.)(?<!\bapp\.)(?<!\bsect\.)(?<!\bsects\.)(?<!\bchap\.)(?<!\bchaps\.)(?<!\btab\.)(?<!\bfigs\.)(?<!\beqs\.)(?<!\brefs\.)(?<!\bnos\.)(?<!\bn\.)(?<!\bcf\.)(?<!\bvs\.)(?<!\be\.g\.)(?<!\bi\.e\.)(\d{1,3}(?:,\s*\d{1,3})*)(?=\s|$)
+# Same with a space after the period ('sentence. 5 Next'), on one line: only before a line end or a
 # capitalized word, so 'Eq. 2 shows' and 'Fig. 2 presents' are kept. No digit may precede
 # the period in either form, so decimals like '3.14' are kept, and common abbreviations
-# (p., pp., No., Fig., Eq., Ref., Vol., Ch., Sec., App.) are never treated as sentence ends.
-  - (?<!\d)(?<!\bp)(?<!\bpp)(?<!\bno)(?<!\bfig)(?<!\beq)(?<!\bref)(?<!\bvol)(?<!\bch)(?<!\bsec)(?<!\bapp)\.\s(\d{1,3}(?:,\s*\d{1,3})*)(?=[ \t]*(?:\n|$)|[ \t]+(?-i:[A-Z]))
+# (p., pp., n., No., Nos., Fig., Figs., Eq., Eqs., Ref., Refs., Vol., Ch., Chap., Chaps., Sec.,
+# Sect., Sects., App., Tab., cf., vs., e.g., i.e.) are never treated as sentence ends.
+  - \.(?<!\d\.)(?<!\bp\.)(?<!\bpp\.)(?<!\bno\.)(?<!\bfig\.)(?<!\beq\.)(?<!\bref\.)(?<!\bvol\.)(?<!\bch\.)(?<!\bsec\.)(?<!\bapp\.)(?<!\bsect\.)(?<!\bsects\.)(?<!\bchap\.)(?<!\bchaps\.)(?<!\btab\.)(?<!\bfigs\.)(?<!\beqs\.)(?<!\brefs\.)(?<!\bnos\.)(?<!\bn\.)(?<!\bcf\.)(?<!\bvs\.)(?<!\be\.g\.)(?<!\bi\.e\.)[ \t](\d{1,3}(?:,\s*\d{1,3})*)(?=[ \t]*(?:\n|$)|[ \t]+(?-i:[A-Z]))
 # Latex superscripted numerals in text and math environment like \textsuperscript{12} or .\(^{12}\)
   - \.\\textsuperscript\{(\d+)\}(?=\s|$)
   - \.\\\(\^\{?(\d+)\}?\\\)(?=\s|$)
 # Unicode superscript numerals
   - \.([⁰¹²³⁴⁵⁶⁷⁸⁹]+)(?=\s|$)
-  
 
+# ============================================================
+# REPLACEMENTS
+# Keys are regex patterns (compiled without IGNORECASE), values are replacement strings
+# ============================================================
 replacements:
-  'GLYPH&lt;28&gt;': 'fi'
-  'GLYPH&lt;29&gt;': 'fl'
-  'GLYPH&lt;3&gt;': '*'
-  'GLYPH&lt;21&gt;': '-'
-  'GLYPH&lt;22&gt;': '—'
+  # --- GLYPH Ligatures (one rule for the HTML-escaped and the plain form) ---
+  'GLYPH(?:&lt;|<)28(?:&gt;|>)': 'fi'
+  'GLYPH(?:&lt;|<)29(?:&gt;|>)': 'fl'
+  'GLYPH(?:&lt;|<)133(?:&gt;|>)': 'fi'
+
+  # --- GLYPH Punctuation ---
+  'GLYPH(?:&lt;|<)3(?:&gt;|>)': '*'
+  'GLYPH(?:&lt;|<)21(?:&gt;|>)': '-'
+  'GLYPH(?:&lt;|<)22(?:&gt;|>)': '—'
+  # GLYPH<15> has different values: HTML-escaped → dash, plain → bullet
   'GLYPH&lt;15&gt;': '-'
-  'GLYPH&lt;129&gt;': '-'
-  'GLYPH&lt;133&gt;': 'fi'
-  'GLYPH<28>': 'fi'
-  'GLYPH<29>': 'fl'
-  'GLYPH<3>': '*'
-  'GLYPH<21>': '-'
-  'GLYPH<22>': '—'
   'GLYPH<15>': '•'
-  '/uniFB01': 'fi'
-  '/uniFB03': 'ffi'
-  '/uniFB00': 'ff'
-  '/uniFB02': 'fl'
+  # GLYPH<129> only exists in HTML-escaped form
+  'GLYPH&lt;129&gt;': '-'
+
+  # --- GLYPH Special Characters ---
   'GLYPH<146>': 'Š'
   'GLYPH<228>': 'ä'
   'GLYPH<252>': 'ü'
   'GLYPH<237>': 'í'
   'GLYPH<2>': 'Š'
+
+  # --- Unicode Ligatures ---
+  '/uniFB01': 'fi'
+  '/uniFB03': 'ffi'
+  '/uniFB00': 'ff'
+  '/uniFB02': 'fl'
+
+  # --- HTML Entities ---
+  '&amp;': '&'
+
+  # --- LaTeX Artifacts ---
+  '\\item': '-'
+
+  # --- Ornaments (remove) ---
   '/ornm58.ornm': ''
   '/ornm69.ornm': ''
-  '&amp;': '&'
-  # note: need to escape the \ below (these are read as regex)
-  '\\item': '-'

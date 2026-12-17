@@ -127,6 +127,7 @@ markdowncleaner input.md --keep-references --keep-sections
 
 - `-o`, `--output`: Path to save the cleaned markdown file
 - `--output-dir`: Directory to save the cleaned file
+- `--overwrite`: Allow the output to replace the input file. Without it, an output path that is the input file is refused (`-o input.md`, or `--output-dir` set to the input's own folder)
 - `--config`: Path to custom YAML configuration file
 - `--fix-encoding`: Fix encoding mojibake issues
 - `--normalize-quotation`: Normalize quotation symbols to standard ASCII

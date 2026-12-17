@@ -1,3 +1,5 @@
+import time
+import re
 import unittest
 from pathlib import Path
 import tempfile
@@ -277,6 +279,28 @@ class TestMarkdownCleaner(unittest.TestCase):
         self.assertEqual(result.count("# setup"), 2)
         self.assertNotIn("## Title", result)
 
+    def test_crimp_keeps_the_hyphen_of_a_compound(self):
+        text = "This is a review of the state-of-the-\nart in explainable AI. It covers a decade."
+        self.assertIn("state-of-the-art in explainable AI.", self.cleaner._crimp_linebreaks(text))
+
+    def test_crimp_still_joins_a_split_word(self):
+        text = "They give a better expla-\nnation of the result. It covers a decade."
+        self.assertIn("a better explanation of the result.", self.cleaner._crimp_linebreaks(text))
+
+    def test_crimp_does_not_join_a_cut_word_to_a_capitalised_line(self):
+        text = "They can be construed as a starting point for scientific rea-\nThe Generic Genome Browser. For questions about the data see the site."
+        result = self.cleaner._crimp_linebreaks(text)
+        self.assertNotIn("reaThe", result)
+        self.assertIn("scientific rea-\nThe Generic Genome Browser.", result)
+
+    def test_crimp_joins_a_hyphen_only_before_a_lower_case_letter(self):
+        text = "\u8868\u793a\u65b9\u6cd5-\n\u7ed3\u679c\u7b26\u5408\u6b64\u524d\u7684\u9884\u6d4b. The next test confirms it."
+        self.assertIn("-\n", self.cleaner._crimp_linebreaks(text))
+
+    def test_crimp_joins_a_dash_before_a_capitalised_line(self):
+        text = "The result was clear \u2014\nThe committee had no doubt. It voted at once."
+        self.assertIn("clear \u2014The committee", self.cleaner._crimp_linebreaks(text))
+
     def test_crimp_linebreaks_joins_line_starting_with_hash_without_space(self):
         # A justified line that starts with '#tag' is text, not a heading, so it is joined.
         first = "#hashtag opens this justified line of body text that runs on long enough here"
@@ -303,7 +327,8 @@ class TestMarkdownCleaner(unittest.TestCase):
             f.write(test_content)
 
         # Clean the file
-        output_file = self.cleaner.clean_markdown_file(test_file, self.test_dir)
+        output_file = self.cleaner.clean_markdown_file(test_file, self.test_dir / "cleaned")
+        self.assertEqual(output_file, self.test_dir / "cleaned" / "test.md")
 
         # Verify output exists
         self.assertTrue(output_file.exists())
@@ -313,6 +338,89 @@ class TestMarkdownCleaner(unittest.TestCase):
             content = f.read()
             self.assertIn("# Test Document", content)
             self.assertNotIn("# References", content)
+
+
+class TestInlineStepsLeaveCodeAlone(unittest.TestCase):
+    """Replacements, footnote markers and inline patterns do not touch code."""
+
+    PROSE = "The scores are computed as follows, and the listing shows the whole procedure in a few lines"
+
+    def setUp(self):
+        options = CleanerOptions()
+        options.remove_short_lines = False
+        self.cleaner = MarkdownCleaner(options=options)
+
+    def test_fenced_code_is_unchanged(self):
+        code = ("```python\n"
+                "total = scores[0] + scores[12]      # (see the paper)\n"
+                "ratio = total / n.5\n"
+                "if a &amp;&amp; b: plot(table)        # (Table 2)\n"
+                "label = 'GLYPH<28>'\n"
+                "```")
+        text = f"# Method\n\n{self.PROSE} [12].\n\n{code}\n\n{self.PROSE} (see Table 2).\n"
+        result = self.cleaner.clean_markdown_string(text)
+        self.assertIn(code, result)
+        self.assertNotIn("[12].", result)          # the citation in prose still goes
+        self.assertNotIn("(see Table 2)", result)
+
+    def test_tilde_fence_is_unchanged(self):
+        code = "~~~\nx = a[3]  # (see below)\n~~~"
+        result = self.cleaner.clean_markdown_string(f"{self.PROSE}.\n\n{code}\n\n{self.PROSE}.\n")
+        self.assertIn(code, result)
+
+    def test_inline_code_is_unchanged(self):
+        text = f"{self.PROSE}. Use `scores[3]` for the third and ``a[1] ` b[2]`` for a pair [7].\n"
+        result = self.cleaner.clean_markdown_string(text)
+        self.assertIn("`scores[3]`", result)
+        self.assertIn("``a[1] ` b[2]``", result)
+        self.assertNotIn("[7]", result)
+
+    def test_footnote_marker_next_to_inline_code_still_goes(self):
+        text = f"{self.PROSE}.12 Then call `f(x)` and stop.3 The rest follows in the next section of the paper.\n"
+        result = self.cleaner.clean_markdown_string(text)
+        self.assertNotIn(".12", result)
+        self.assertNotIn(".3", result)
+        self.assertIn("`f(x)`", result)
+
+    def test_code_inside_a_removable_parenthetical_is_kept(self):
+        text = f"{self.PROSE} (see `scores[12]` for details) and more text after it to the end.\n"
+        self.assertIn("`scores[12]`", self.cleaner.clean_markdown_string(text))
+
+    def test_a_custom_pattern_that_starts_inside_a_placeholder_leaves_the_code(self):
+        # '\S\.\d+' can match from the last character of a code placeholder: the code
+        # must still come back, and no placeholder character may be left in the text
+        self.cleaner.options.remove_footnotes_in_text = False
+        self.cleaner.patterns.bad_inline_patterns.append(re.compile(r'\S\.\d+'))
+        text = f"{self.PROSE}. Use `x`.12 and then go on with the rest of the procedure here.\n"
+        result = self.cleaner.clean_markdown_string(text)
+        self.assertIn("`x`", result)
+        self.assertFalse(any(0xE000 <= ord(ch) <= 0xF8FF for ch in result))
+
+    def test_a_pattern_that_crosses_lines_does_not_take_a_code_block(self):
+        code = "```python\nscores[12]\n```"
+        text = f"{self.PROSE} \\footnote{{Comment before the listing.\n\n{code}\n\n}} and more text after it.\n"
+        self.assertIn(code, self.cleaner.clean_markdown_string(text))
+
+    def test_an_escaped_backtick_opens_no_code_span(self):
+        text = f"{self.PROSE}. A literal \\` mark precedes `scores[12]` in the paragraph [7].\n"
+        result = self.cleaner.clean_markdown_string(text)
+        self.assertIn("`scores[12]`", result)
+        self.assertNotIn("[7]", result)
+
+    def test_many_code_spans_are_restored_in_place(self):
+        spans = [f"`a[{i}]`" for i in range(40)]
+        text = f"{self.PROSE}: " + " then ".join(spans) + " and that is all there is.\n"
+        result = self.cleaner.clean_markdown_string(text)
+        self.assertIn(" then ".join(spans), result)
+
+    def test_a_lone_backtick_protects_nothing(self):
+        text = f"{self.PROSE} with a stray ` mark [12] and more text after it to the end.\n"
+        self.assertNotIn("[12]", self.cleaner.clean_markdown_string(text))
+
+    def test_private_use_characters_in_the_text_survive(self):
+        text = f"{self.PROSE} \ue000 and \ue001 with `a[1]` in it, and more text after it.\n"
+        result = self.cleaner.clean_markdown_string(text)
+        self.assertIn("\ue000 and \ue001 with `a[1]`", result)
 
 
 BODY = "This paragraph is substantive body text that is long enough to keep in the output. "
@@ -423,7 +531,7 @@ class TestReviewFixes(unittest.TestCase):
 
     def test_acm_reference_format_section_removed(self):
         text = "## ACM Reference Format\nSome citation text\n## Next\nkept"
-        acm = next(p for p in self.cleaner.patterns.sections_to_remove if p.startswith("ACM"))
+        acm = next(p for p in self.cleaner.patterns.sections_to_remove if "ACM" in p)
         result = self.cleaner._remove_sections(text, acm)
         self.assertNotIn("Some citation text", result)
 
@@ -499,3 +607,18 @@ class TestReviewFixes(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestSpeedOnLongLines(unittest.TestCase):
+    """Converters such as docling write a paragraph as one line. A pattern whose time grows with
+    the square of the line length makes such files slow: two former line rules took 3 s on one
+    20,000-character line, now 0.01 s."""
+
+    def test_a_long_line_is_cleaned_quickly(self):
+        unit = ("Smith, J. (2001) argues that the data (see Table 2) are, e.g., 3.14 or 12/5 of all; "
+                "cf. http://x.org/a/b and its rights reserved. ")
+        line = (unit * (50_000 // len(unit) + 1))[:50_000]
+        cleaner = MarkdownCleaner()
+        start = time.perf_counter()
+        cleaner.clean_markdown_string(f"# Title\n\n{line}\n")
+        self.assertLess(time.perf_counter() - start, 1.0)

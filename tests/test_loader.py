@@ -17,7 +17,7 @@ class TestConfigLoader(unittest.TestCase):
         self.assertTrue(hasattr(patterns, 'replacements'))
 
         # Check that at least some expected patterns exist
-        self.assertIn('Funding', patterns.sections_to_remove)
+        self.assertTrue(any('Funding' in p for p in patterns.sections_to_remove))
 
     def test_patterns_from_yaml(self):
         # Create a temporary YAML file
