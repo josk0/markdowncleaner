@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## 0.5.5 - 2026-12-17
 
 ### Changed
 - **The input file is no longer overwritten by default.** `markdowncleaner paper.md -o paper.md` and `--output-dir` set to the input's own folder replaced the original with the cleaned text. `clean_markdown_file` now raises `ValueError` when the output is the input file (also through a relative path or a link), and the CLI exits with status 1. To clean in place, pass `overwrite=True` or `--overwrite`
