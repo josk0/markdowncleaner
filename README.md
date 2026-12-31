@@ -139,7 +139,7 @@ markdowncleaner input.md --keep-references --keep-sections
 - `--keep-footnotes`: Don't remove footnote references in text
 - `--no-replacements`: Don't perform text replacements
 - `--keep-inline-patterns`: Don't remove inline patterns like citations
-- `--keep-empty-lines`: Don't contract consecutive empty lines
+- `--keep-empty-lines`: Don't contract consecutive empty lines (those inside fenced code are always kept)
 - `--no-crimping`: Don't crimp linebreaks (fix line break errors from PDF conversion)
 - `--keep-references`: Don't detect reference lists heuristically. A section under a heading such as `References` is still removed by the section patterns, unless `--keep-sections` is given too
 
@@ -209,7 +209,7 @@ All available `CleanerOptions`:
 - `remove_footnotes_in_text`: Remove footnote references like ".1" or ".23" (default: True)
 - `replace_within_lines`: Replace specific patterns within lines (default: True)
 - `remove_within_lines`: Remove specific patterns within lines (default: True)
-- `contract_empty_lines`: Reduce multiple consecutive empty lines to one (default: True)
+- `contract_empty_lines`: Reduce multiple consecutive empty lines to one, outside fenced code (default: True)
 - `crimp_linebreaks`: Fix line break errors from PDF conversion (default: True)
 - `remove_references_heuristically`: Find reference lists and remove each as a whole: stretches of about 2,000 characters or more that read as a reference list, with or without a heading, and the section under a heading such as `References`, `Bibliography` or `Works Cited`. Notes are not taken for a list. Running text that cites densely is told from a list by its function words (English; German, French and Spanish with less certainty). Switched off, `remove_sections` with the default patterns still removes sections under a `References`, `Bibliography` or `Works Cited` heading (default: True)
 
