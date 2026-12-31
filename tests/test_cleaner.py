@@ -148,6 +148,14 @@ class TestMarkdownCleaner(unittest.TestCase):
         result = self.cleaner._contract_empty_lines(text)
         self.assertEqual(result, "Line 1\n\nLine 2")
 
+    def test_contract_empty_lines_only_outside_fenced_code(self):
+        for fence in ("```", "~~~"):
+            with self.subTest(fence=fence):
+                code = f'{fence}python\nvalue = """first\n\n  \n\nlast"""\n{fence}'
+                text = f"# Example\n\n\n\n{code}\n\n\n\n# Next"
+                result = self.cleaner.clean_markdown_string(text)
+                self.assertEqual(result, f"# Example\n\n{code}\n\n# Next")
+
     def test_replace_within_lines(self):
         text = "This text contains [1] a citation reference."
         # Use a pattern that matches citation markers

@@ -332,13 +332,13 @@ class MarkdownCleaner:
         return '\n'.join(filtered_lines)
 
     def _contract_empty_lines(self, multiline_string: str) -> str:
-        """Contract two or more consecutive empty lines from a multiline string."""
+        """Contract consecutive empty lines outside fenced code blocks."""
         lines = multiline_string.splitlines()
         result = []
         prev_empty = False
 
-        for line in lines:
-            is_empty = not line.strip()
+        for line, in_fence in zip(lines, _fence_mask(lines)):
+            is_empty = not in_fence and not line.strip()
             if not (is_empty and prev_empty):
                 result.append(line)
             prev_empty = is_empty
